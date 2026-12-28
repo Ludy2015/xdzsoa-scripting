@@ -1,7 +1,6 @@
 import {
   Button,
   Form,
-  NavigationStack,
   Section,
   SecureField,
   Text,
@@ -50,46 +49,40 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   return (
-    <NavigationStack>
-      <Form navigationTitle="账号登录" navigationBarTitleDisplayMode="large">
-        <Section header={<Text>账号信息</Text>}>
-          <TextField
-            title="账号"
-            prompt="请输入账号"
-            value={account}
-            onChanged={setAccount}
-          />
-          <SecureField
-            title="密码"
-            prompt="请输入密码"
-            value={password}
-            onChanged={setPassword}
-          />
-        </Section>
+    <Form navigationTitle="账号登录">
+      <Section header={<Text>账号信息</Text>}>
+        <TextField
+          title="账号"
+          value={account}
+          onChanged={setAccount}
+        />
+        <SecureField
+          title="密码"
+          value={password}
+          onChanged={setPassword}
+        />
+      </Section>
 
-        <Section header={<Text>服务器配置</Text>}>
-          <TextField
-            title="接口地址"
-            prompt="http://oa.xd.sidwit.com/oa"
-            value={baseUrl}
-            onChanged={setBaseUrl}
-          />
-        </Section>
+      <Section header={<Text>服务器配置</Text>}>
+        <TextField
+          title="接口地址"
+          value={baseUrl}
+          onChanged={setBaseUrl}
+        />
+      </Section>
 
-        {errorMsg ? (
-          <Section>
-            <Text foregroundStyle="systemRed">{errorMsg}</Text>
-          </Section>
-        ) : null}
-
+      {errorMsg ? (
         <Section>
-          <Button
-            title={loading ? "登录中..." : "登录"}
-            action={handleLogin}
-            disabled={loading}
-          />
+          <Text foregroundStyle="red">{errorMsg}</Text>
         </Section>
-      </Form>
-    </NavigationStack>
+      ) : null}
+
+      <Section>
+        <Button
+          title={loading ? "登录中..." : "登录"}
+          action={handleLogin}
+        />
+      </Section>
+    </Form>
   )
 }
