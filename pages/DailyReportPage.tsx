@@ -220,7 +220,7 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" listStyle="plain" navigationTitle="选择项目">
+    <List tint="systemBlue" navigationTitle="选择项目">
       <Section>
         <HStack spacing={8} padding={{ vertical: 2 }}>
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
@@ -243,8 +243,8 @@ function ProjectSelectPage({
         </HStack>
       </Section>
 
-      <Section>
-        {projects.length === 0 ? (
+      {projects.length === 0 ? (
+        <Section>
           <HStack padding={{ vertical: 20 }}>
             <Spacer />
             <Text font="body" foregroundStyle="secondary">
@@ -252,30 +252,29 @@ function ProjectSelectPage({
             </Text>
             <Spacer />
           </HStack>
-        ) : (
-          projects.map((p) => (
-            <Button
-              key={p.id}
-              action={() => handleChoose(p)}
-            >
-              <VStack alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+        </Section>
+      ) : (
+        projects.map((p) => (
+          <Section key={p.id}>
+            <Button action={() => handleChoose(p)}>
+              <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
                 <Text font="headline" foregroundStyle="label">
                   {p.name}
                 </Text>
                 <HStack>
-                  <Text font="subheadline" foregroundStyle="secondary">
+                  <Text font="footnote" foregroundStyle="secondary">
                     {p.parentCodeTypeName || "-"}
                   </Text>
                   <Spacer />
-                  <Text font="subheadline" foregroundStyle="secondary">
+                  <Text font="footnote" foregroundStyle="secondary">
                     {p.responsiblePersonName || ""}
                   </Text>
                 </HStack>
               </VStack>
             </Button>
-          ))
-        )}
-      </Section>
+          </Section>
+        ))
+      )}
 
       {projects.length > 0 && hasMore ? (
         <Section>
@@ -439,68 +438,69 @@ function DailyReportAddPage({
         </HStack>
       </Section>
 
-      <Section header={<Text>项目明细 *</Text>}>
-        {projectRows.map((row, index) => (
-          <VStack key={row.rowId} alignment="leading" spacing={10} padding={{ vertical: 6 }}>
-            <HStack>
-              <Text font="subheadline" bold foregroundStyle="systemBlue">
-                项目明细 {index + 1}
-              </Text>
-              <Spacer />
-              {projectRows.length > 1 ? (
-                <Button
-                  title="删除"
-                  foregroundStyle="red"
-                  action={() => removeRow(row.rowId)}
-                />
-              ) : null}
-            </HStack>
-
-            <NavigationLink
-              destination={
-                <ProjectSelectPage
-                  onSelect={(project) =>
-                    updateRow(row.rowId, {
-                      projectId: project.id,
-                      projectName: project.name,
-                    })
-                  }
-                  onAuthExpired={onAuthExpired}
-                />
-              }
-            >
-              <HStack>
-                <Text foregroundStyle="label">选择项目</Text>
-                <Spacer />
-                <Text
-                  foregroundStyle={row.projectName ? "label" : "systemBlue"}
-                  lineLimit={1}
-                >
-                  {row.projectName || "请选择"}
-                </Text>
-              </HStack>
-            </NavigationLink>
-
-            <HStack>
-              <Text foregroundStyle="label">工时（小时）</Text>
-              <Spacer />
-              <TextField
-                title="请输入工时"
-                value={row.workHours}
-                onChanged={(val) => updateRow(row.rowId, { workHours: val })}
-                multilineTextAlignment="trailing"
-              />
-            </HStack>
-          </VStack>
-        ))}
-
-        <Button action={addRow}>
+      {projectRows.map((row, index) => (
+        <Section
+          key={row.rowId}
+          header={index === 0 ? <Text>项目明细 *</Text> : undefined}
+        >
           <HStack>
+            <Text font="subheadline" bold foregroundStyle="systemBlue">
+              项目明细 {index + 1}
+            </Text>
             <Spacer />
-            <Text foregroundStyle="systemBlue">+ 添加项目明细</Text>
-            <Spacer />
+            {projectRows.length > 1 ? (
+              <Button
+                title="删除"
+                foregroundStyle="red"
+                action={() => removeRow(row.rowId)}
+              />
+            ) : null}
           </HStack>
-        </Button>
+
+          <NavigationLink
+            destination={
+              <ProjectSelectPage
+                onSelect={(project) =>
+                  updateRow(row.rowId, {
+                    projectId: project.id,
+                    projectName: project.name,
+                  })
+                }
+                onAuthExpired={onAuthExpired}
+              />
+            }
+          >
+            <HStack>
+              <Text foregroundStyle="label">选择项目</Text>
+              <Spacer />
+              <Text
+                foregroundStyle={row.projectName ? "label" : "systemBlue"}
+                lineLimit={1}
+              >
+                {row.projectName || "请选择"}
+              </Text>
+            </HStack>
+          </NavigationLink>
+
+          <HStack>
+            <Text foregroundStyle="label">工时（小时）</Text>
+            <Spacer />
+            <TextField
+              title="请输入工时"
+              value={row.workHours}
+              onChanged={(val) => updateRow(row.rowId, { workHours: val })}
+              multilineTextAlignment="trailing"
+            />
+          </HStack>
+        </Section>
+      ))}
+
+      <Section>
+        <HStack>
+          <Spacer />
+          <Button title="+ 添加项目明细" action={addRow} />
+          <Spacer />
+        </HStack>
       </Section>
 
       <Section header={<Text>工作内容 *</Text>}>
@@ -627,7 +627,6 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   return (
     <List
       tint="systemBlue"
-      listStyle="plain"
       navigationTitle="工作日报"
       refreshable={async () => {
         await loadPage(1, true, scope)
@@ -660,8 +659,8 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         </Picker>
       </Section>
 
-      <Section>
-        {reports.length === 0 ? (
+      {reports.length === 0 ? (
+        <Section>
           <HStack padding={{ vertical: 24 }}>
             <Spacer />
             <VStack alignment="center" spacing={8}>
@@ -676,20 +675,24 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
             </VStack>
             <Spacer />
           </HStack>
-        ) : (
-          reports.map((item, idx) => {
-            const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
-            const authorText = String(item.reportUserName || "")
-            const contentText = stripHtml(
-              item.workContent || item.todayWork || item.content || ""
-            )
-            return (
-              <NavigationLink
-                key={String(item.id || idx)}
-                destination={<DailyReportDetailPage item={item} />}
-              >
-                <VStack alignment="leading" spacing={6} padding={{ vertical: 4 }}>
-                  <HStack>
+        </Section>
+      ) : (
+        reports.map((item, idx) => {
+          const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
+          const authorText = String(item.reportUserName || "")
+          const contentText = stripHtml(
+            item.workContent || item.todayWork || item.content || ""
+          )
+          return (
+            <Section key={String(item.id || idx)}>
+              <NavigationLink destination={<DailyReportDetailPage item={item} />}>
+                <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
+                  <HStack spacing={6}>
+                    <Image
+                      systemName="calendar"
+                      font="subheadline"
+                      foregroundStyle="systemBlue"
+                    />
                     <Text font="headline" bold foregroundStyle="label">
                       {dateText}
                     </Text>
@@ -701,7 +704,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                     ) : null}
                   </HStack>
                   <Text
-                    font="body"
+                    font="subheadline"
                     lineLimit={3}
                     foregroundStyle="label"
                   >
@@ -709,10 +712,10 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                   </Text>
                 </VStack>
               </NavigationLink>
-            )
-          })
-        )}
-      </Section>
+            </Section>
+          )
+        })
+      )}
 
       {reports.length > 0 ? (
         <Section>
