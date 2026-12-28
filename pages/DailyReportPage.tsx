@@ -58,7 +58,7 @@ function createEmptyProjectRow(): ProjectDetailRow {
     rowId: "row-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
     projectId: "",
     projectName: "",
-    workHours: "",
+    workHours: "7.9",
   }
 }
 
@@ -204,8 +204,11 @@ function ProjectSelectPage({
   }
 
   useEffect(() => {
-    loadProjects(1, "")
-  }, [])
+    const timer = setTimeout(() => {
+      loadProjects(1, keyword)
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [keyword])
 
   const handleChoose = async (project: ProjectItem) => {
     onSelect(project)
@@ -218,51 +221,56 @@ function ProjectSelectPage({
 
   return (
     <List tint="systemBlue" navigationTitle="选择项目">
-      <Section header={<Text>项目搜索</Text>}>
-        <TextField
-          title="输入项目名称关键词"
-          value={keyword}
-          onChanged={setKeyword}
-        />
-        <HStack>
-          <Spacer />
+      <Section>
+        <HStack spacing={8} padding={{ vertical: 2 }}>
+          <Image systemName="magnifyingglass" foregroundStyle="secondary" />
+          <TextField
+            title="搜索项目名称"
+            value={keyword}
+            onChanged={setKeyword}
+          />
+          {keyword ? (
+            <Button
+              action={() => setKeyword("")}
+            >
+              <Image systemName="xmark.circle.fill" foregroundStyle="secondary" />
+            </Button>
+          ) : null}
           <Button
-            title={loading ? "搜索中..." : "搜索项目"}
+            title={loading ? "搜索中" : "搜索"}
             action={() => loadProjects(1, keyword)}
           />
-          <Spacer />
         </HStack>
       </Section>
 
-      <Section header={<Text>项目列表</Text>}>
+      <Section>
         {projects.length === 0 ? (
-          <Text foregroundStyle="secondary">
-            {loading ? "正在加载项目..." : "未找到匹配的项目"}
-          </Text>
+          <HStack padding={{ vertical: 20 }}>
+            <Spacer />
+            <Text font="body" foregroundStyle="secondary">
+              {loading ? "正在加载项目..." : "未找到匹配的项目"}
+            </Text>
+            <Spacer />
+          </HStack>
         ) : (
           projects.map((p) => (
             <Button
               key={p.id}
               action={() => handleChoose(p)}
             >
-              <VStack alignment="leading" spacing={4} padding={{ vertical: 2 }}>
-                <Text font="subheadline" bold foregroundStyle="primary">
+              <VStack alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+                <Text font="headline" foregroundStyle="label">
                   {p.name}
                 </Text>
-                <HStack spacing={8}>
+                <HStack spacing={12}>
                   {p.code ? (
-                    <Text font="caption" foregroundStyle="secondary">
+                    <Text font="subheadline" foregroundStyle="label">
                       {p.code}
                     </Text>
                   ) : null}
                   {p.responsiblePersonName ? (
-                    <Text font="caption" foregroundStyle="secondary">
+                    <Text font="subheadline" foregroundStyle="label">
                       负责人：{p.responsiblePersonName}
-                    </Text>
-                  ) : null}
-                  {p.payCompany_dictText ? (
-                    <Text font="caption" foregroundStyle="secondary">
-                      {p.payCompany_dictText}
                     </Text>
                   ) : null}
                 </HStack>
@@ -436,11 +444,14 @@ function DailyReportAddPage({
 
       <Section header={<Text>项目明细 *</Text>}>
         {projectRows.map((row, index) => (
-          <VStack key={row.rowId} alignment="leading" spacing={6} padding={{ vertical: 2 }}>
+          <VStack key={row.rowId} alignment="leading" spacing={8} padding={{ vertical: 4 }}>
             <HStack>
-              <Text font="caption" bold foregroundStyle="secondary">
-                项目 #{index + 1}
-              </Text>
+              <HStack spacing={4}>
+                <Image systemName="folder" font="caption" foregroundStyle="systemBlue" />
+                <Text font="subheadline" bold foregroundStyle="systemBlue">
+                  明细 #{index + 1}
+                </Text>
+              </HStack>
               <Spacer />
               {projectRows.length > 1 ? (
                 <Button
@@ -464,28 +475,37 @@ function DailyReportAddPage({
                 />
               }
             >
-              <HStack>
-                <Text>项目</Text>
+              <HStack spacing={8}>
+                <Text foregroundStyle="label">项目</Text>
                 <Spacer />
-                <Text foregroundStyle={row.projectName ? "primary" : "systemBlue"}>
+                <Text
+                  font="subheadline"
+                  foregroundStyle={row.projectName ? "label" : "systemBlue"}
+                  lineLimit={1}
+                >
                   {row.projectName || "请选择项目"}
                 </Text>
               </HStack>
             </NavigationLink>
 
-            <TextField
-              title="工时（小时）"
-              value={row.workHours}
-              onChanged={(val) => updateRow(row.rowId, { workHours: val })}
-            />
+            <HStack spacing={8}>
+              <Image systemName="clock" font="caption" foregroundStyle="secondary" />
+              <TextField
+                title="工时（小时）"
+                value={row.workHours}
+                onChanged={(val) => updateRow(row.rowId, { workHours: val })}
+              />
+            </HStack>
           </VStack>
         ))}
 
-        <HStack>
-          <Spacer />
-          <Button title="+ 添加项目明细" action={addRow} />
-          <Spacer />
-        </HStack>
+        <Button action={addRow}>
+          <HStack>
+            <Spacer />
+            <Text foregroundStyle="systemBlue">+ 添加项目明细</Text>
+            <Spacer />
+          </HStack>
+        </Button>
       </Section>
 
       <Section header={<Text>工作内容 *</Text>}>

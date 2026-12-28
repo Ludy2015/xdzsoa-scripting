@@ -208,11 +208,14 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
                   <Image
                     systemName="wifi"
                     font="title3"
-                    foregroundStyle={isCurrent ? "systemBlue" : "secondary"}
+                    foregroundStyle={isCurrent ? "systemBlue" : "label"}
                   />
                   <VStack alignment="leading" spacing={3}>
                     <HStack spacing={6}>
-                      <Text font="headline" foregroundStyle="primary">
+                      <Text
+                        font="headline"
+                        foregroundStyle={isCurrent ? "systemBlue" : "label"}
+                      >
                         {item.name}
                       </Text>
                       {isCurrent ? (
@@ -221,10 +224,16 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
                         </Text>
                       ) : null}
                     </HStack>
-                    <Text font="caption" foregroundStyle="secondary">
+                    <Text
+                      font="caption"
+                      foregroundStyle={isCurrent ? "systemBlue" : "label"}
+                    >
                       SSID: {item.wifiSsid || "-"}
                     </Text>
-                    <Text font="caption" foregroundStyle="secondary">
+                    <Text
+                      font="caption"
+                      foregroundStyle={isCurrent ? "systemBlue" : "label"}
+                    >
                       BSSID: {item.wifiBssid || "-"}
                     </Text>
                   </VStack>
@@ -237,7 +246,7 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
                   ) : (
                     <Image
                       systemName="ellipsis.circle"
-                      foregroundStyle="secondary"
+                      foregroundStyle="label"
                     />
                   )}
                 </HStack>
@@ -248,22 +257,22 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
       </Section>
 
       <Section>
-        <HStack>
-          <Spacer />
-          <Button
-            title="新增 WiFi 配置"
-            action={() => openEditModal()}
-          />
-          <Spacer />
-        </HStack>
-        <HStack>
-          <Spacer />
-          <Button
-            title={syncing ? "同步中..." : "从接口一键同步"}
-            action={handleSyncToLocal}
-          />
-          <Spacer />
-        </HStack>
+        <Button action={() => openEditModal()}>
+          <HStack>
+            <Spacer />
+            <Text foregroundStyle="systemBlue">新增 WiFi 配置</Text>
+            <Spacer />
+          </HStack>
+        </Button>
+        <Button action={handleSyncToLocal}>
+          <HStack>
+            <Spacer />
+            <Text foregroundStyle="systemBlue">
+              {syncing ? "同步中..." : "从接口一键同步"}
+            </Text>
+            <Spacer />
+          </HStack>
+        </Button>
       </Section>
     </List>
   )
