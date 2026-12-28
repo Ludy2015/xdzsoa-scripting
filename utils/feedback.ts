@@ -1,0 +1,103 @@
+interface GlobalDialogLike {
+  alert?: (options: {
+    title?: string
+    message: string
+    buttonLabel?: string
+  }) => Promise<void>
+  confirm?: (options: {
+    title?: string
+    message: string
+    cancelLabel?: string
+    confirmLabel?: string
+  }) => Promise<boolean>
+}
+
+interface GlobalNotificationLike {
+  schedule?: (options: {
+    title?: string
+    subtitle?: string
+    body: string
+    triggerDate?: Date
+    sound?: string
+  }) => Promise<unknown>
+}
+
+/**
+ * 弹窗提示（优先使用 Scripting 全局 Dialog.alert，其次全局 alert）
+ */
+export async function showAlert(title: string, message: string): Promise<void> {
+  const g = globalThis as Record<string, unknown>
+  const dialog = g.Dialog as GlobalDialogLike | undefined
+  if (dialog && typeof dialog.alert === "function") {
+    try {
+      await dialog.alert({ title, message, buttonLabel: "确定" })
+      return
+    } catch {
+      // 降级尝试全局 alert
+    }
+  }
+  const globalAlert = g.alert as
+    | ((opts: { title?: string; message: string }) => Promise<void>)
+    | undefined
+  if (typeof globalAlert === "function") {
+    try {
+      await globalAlert({ title, message })
+    } catch {
+      // 忽略异常
+    }
+  }
+}
+
+/**
+ * 二次确认弹窗（优先使用 Scripting 全局 Dialog.confirm，其次全局 confirm）
+ */
+export async function showConfirm(
+  title: string,
+  message: string,
+  confirmLabel = "确定"
+): Promise<boolean> {
+  const g = globalThis as Record<string, unknown>
+  const dialog = g.Dialog as GlobalDialogLike | undefined
+  if (dialog && typeof dialog.confirm === "function") {
+    try {
+      return await dialog.confirm({
+        title,
+        message,
+        cancelLabel: "取消",
+        confirmLabel,
+      })
+    } catch {
+      // 降级尝试全局 confirm
+    }
+  }
+  const globalConfirm = g.confirm as
+    | ((opts: { title?: string; message: string; confirmLabel?: string }) => Promise<boolean>)
+    | undefined
+  if (typeof globalConfirm === "function") {
+    try {
+      return await globalConfirm({ title, message, confirmLabel })
+    } catch {
+      return true
+    }
+  }
+  return true
+}
+
+/**
+ * 发送即时本地系统通知
+ */
+export async function sendLocalNotification(title: string, body: string): Promise<void> {
+  const g = globalThis as Record<string, unknown>
+  const notif = g.Notification as GlobalNotificationLike | undefined
+  if (notif && typeof notif.schedule === "function") {
+    try {
+      await notif.schedule({
+        title,
+        body,
+        sound: "default",
+      })
+    } catch {
+      // 未授权或不支持时不阻断主流程
+    }
+  }
+}

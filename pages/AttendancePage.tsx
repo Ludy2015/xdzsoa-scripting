@@ -17,15 +17,19 @@ import {
   AuthExpiredError,
   PunchDraft,
   TodayAttendance,
-  WifiRule,
+  WifiProfile,
   clearAuth,
   fetchTodayAttendance,
-  fetchWifiRules,
+  getActiveWifiId,
   getPunchDraft,
   getUserInfo,
+  getWifiProfiles,
   savePunchDraft,
+  setActiveWifiProfile,
   submitAttendancePunch,
 } from "../services/api"
+import { sendLocalNotification, showAlert, showConfirm } from "../utils/feedback"
+import { WifiConfigPage } from "./WifiConfigPage"
 
 interface AttendancePageProps {
   onLogout: () => void
@@ -36,15 +40,21 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
   const displayName =
     (userInfo?.realname as string) || (userInfo?.username as string) || "已登录用户"
 
+  const [showWifiConfig, setShowWifiConfig] = useState<boolean>(false)
   const [draft, setDraft] = useState<PunchDraft>(getPunchDraft())
+  const [wifiProfiles, setWifiProfiles] = useState<WifiProfile[]>(getWifiProfiles())
+  const [activeWifiId, setActiveWifiIdState] = useState<string>(getActiveWifiId())
+
   const [today, setToday] = useState<TodayAttendance | null>(null)
   const [loadingToday, setLoadingToday] = useState<boolean>(false)
-  const [wifiRules, setWifiRules] = useState<WifiRule[]>([])
-  const [loadingWifi, setLoadingWifi] = useState<boolean>(false)
   const [submitting, setSubmitting] = useState<boolean>(false)
-  const [statusText, setStatusText] = useState<string>("")
   const [resultDetail, setResultDetail] = useState<string>("")
-  const [isError, setIsError] = useState<boolean>(false)
+
+  const syncWifiState = () => {
+    setWifiProfiles(getWifiProfiles())
+    setActiveWifiIdState(getActiveWifiId())
+    setDraft(getPunchDraft())
+  }
 
   const updateDraft = (patch: Partial<PunchDraft>) => {
     setDraft((prev) => {
@@ -54,7 +64,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
     })
   }
 
-  const loadToday = async () => {
+  const loadToday = async (silent = false) => {
     if (loadingToday) return
     setLoadingToday(true)
     try {
@@ -65,73 +75,75 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
       }
     } catch (err) {
       if (err instanceof AuthExpiredError) {
+        await showAlert("登录过期", err.message)
         onLogout()
         return
       }
-      setIsError(true)
-      setStatusText(err instanceof Error ? err.message : String(err))
+      if (!silent) {
+        await showAlert("刷新失败", err instanceof Error ? err.message : String(err))
+      }
     } finally {
       setLoadingToday(false)
     }
   }
 
-  const loadWifiRules = async () => {
-    if (loadingWifi) return
-    setLoadingWifi(true)
-    try {
-      const list = await fetchWifiRules()
-      setWifiRules(list)
-      if (list.length === 0) {
-        setIsError(false)
-        setStatusText("未查询到公司 WiFi 规则")
-      }
-    } catch (err) {
-      if (err instanceof AuthExpiredError) {
-        onLogout()
-        return
-      }
-      setIsError(true)
-      setStatusText(err instanceof Error ? err.message : String(err))
-    } finally {
-      setLoadingWifi(false)
-    }
-  }
-
   useEffect(() => {
-    loadToday()
+    loadToday(true)
   }, [])
+
+  const handleSelectWifiProfile = (profileId: string) => {
+    const found = wifiProfiles.find((p) => p.id === profileId) || null
+    setActiveWifiProfile(found)
+    syncWifiState()
+  }
 
   const handlePunch = async () => {
     if (submitting) return
     setSubmitting(true)
-    setIsError(false)
-    setStatusText("")
     setResultDetail("")
+    const actionName = draft.punchType === "clockIn" ? "上班打卡" : "下班打卡"
+    const modeLabel = draft.fieldMode ? "外勤模式" : `WiFi (${draft.wifiSsid || "未填"})`
+
     try {
       const res = await submitAttendancePunch(draft)
-      setIsError(false)
-      setStatusText(
-        `打卡成功（${draft.punchType === "clockIn" ? "上班打卡" : "下班打卡"}）`
-      )
+      const nowTime = new Date().toLocaleTimeString()
+      const msg = `${actionName}成功！\n方式：${modeLabel}\n时间：${nowTime}`
       setResultDetail(
         `接口: ${res.path}\n请求参数:\n${JSON.stringify(res.payload, null, 2)}\n返回结果:\n${JSON.stringify(res.response, null, 2)}`
       )
-      loadToday()
+      await sendLocalNotification(`${actionName}成功`, `${modeLabel} · ${nowTime}`)
+      await showAlert("打卡成功", msg)
+      loadToday(true)
     } catch (err) {
       if (err instanceof AuthExpiredError) {
+        await showAlert("登录过期", err.message)
         onLogout()
         return
       }
-      setIsError(true)
-      setStatusText(err instanceof Error ? err.message : String(err))
+      const errMsg = err instanceof Error ? err.message : String(err)
+      await showAlert("打卡失败", errMsg)
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const ok = await showConfirm("退出登录", "确定要退出当前账号吗？", "退出")
+    if (!ok) return
     clearAuth()
     onLogout()
+  }
+
+  if (showWifiConfig) {
+    return (
+      <WifiConfigPage
+        onBack={() => {
+          syncWifiState()
+          setShowWifiConfig(false)
+        }}
+        onAuthExpired={onLogout}
+      />
+    )
   }
 
   return (
@@ -161,7 +173,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
           ) : null}
           <Button
             title={loadingToday ? "刷新中..." : "刷新今日状态"}
-            action={loadToday}
+            action={() => loadToday(false)}
           />
         </Section>
 
@@ -194,6 +206,19 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
 
         {!draft.fieldMode ? (
           <Section header={<Text>WiFi 参数</Text>}>
+            {wifiProfiles.length > 0 ? (
+              <Picker
+                title="快速切换 WiFi"
+                value={activeWifiId}
+                onChanged={handleSelectWifiProfile}
+              >
+                {wifiProfiles.map((p) => (
+                  <Text key={p.id} tag={p.id}>
+                    {p.name} ({p.wifiSsid || p.wifiBssid})
+                  </Text>
+                ))}
+              </Picker>
+            ) : null}
             <TextField
               title="wifiSsid"
               value={draft.wifiSsid}
@@ -205,26 +230,9 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
               onChanged={(val: string) => updateDraft({ wifiBssid: val })}
             />
             <Button
-              title={loadingWifi ? "获取中..." : "获取公司 WiFi 规则"}
-              action={loadWifiRules}
+              title="管理 WiFi 配置（新增 / 编辑 / 删除）"
+              action={() => setShowWifiConfig(true)}
             />
-            {wifiRules.map((rule, idx) => {
-              const ssid = rule.wifiSsid || rule.ssid || ""
-              const bssid = rule.wifiBssid || rule.bssid || ""
-              const label = rule.name ? `${rule.name} (${ssid})` : `${ssid} / ${bssid}`
-              return (
-                <Button
-                  key={rule.id || String(idx)}
-                  title={`填入: ${label}`}
-                  action={() =>
-                    updateDraft({
-                      wifiSsid: ssid,
-                      wifiBssid: bssid,
-                    })
-                  }
-                />
-              )
-            })}
           </Section>
         ) : (
           <Section header={<Text>外勤定位参数</Text>}>
@@ -290,16 +298,11 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
           />
         </Section>
 
-        {statusText ? (
-          <Section header={<Text>执行结果</Text>}>
-            <Text foregroundStyle={isError ? "red" : "green"}>
-              {statusText}
+        {resultDetail ? (
+          <Section header={<Text>最近一次请求详情</Text>}>
+            <Text font="caption" foregroundStyle="secondary">
+              {resultDetail}
             </Text>
-            {resultDetail ? (
-              <Text font="caption" foregroundStyle="secondary">
-                {resultDetail}
-              </Text>
-            ) : null}
           </Section>
         ) : null}
 

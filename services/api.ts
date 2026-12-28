@@ -83,9 +83,20 @@ const STORAGE_KEYS = {
   tenantId: "xdzsoa_tenant_id",
   userInfo: "xdzsoa_user_info",
   account: "xdzsoa_account",
+  password: "xdzsoa_password",
+  rememberPwd: "xdzsoa_remember_pwd",
   deviceCode: "xdzsoa_device_code",
   punchDraft: "xdzsoa_punch_draft",
+  wifiProfiles: "xdzsoa_wifi_profiles",
+  activeWifiId: "xdzsoa_active_wifi_id",
 } as const
+
+export interface WifiProfile {
+  id: string
+  name: string
+  wifiSsid: string
+  wifiBssid: string
+}
 
 export interface LoginUserInfo {
   id?: string
@@ -185,6 +196,108 @@ export function getTenantId(): string {
 
 export function getSavedAccount(): string {
   return kvStorage.get(STORAGE_KEYS.account) || ""
+}
+
+export function getRememberPassword(): boolean {
+  const val = kvStorage.get(STORAGE_KEYS.rememberPwd)
+  return val !== "false"
+}
+
+export function setRememberPassword(remember: boolean): void {
+  kvStorage.set(STORAGE_KEYS.rememberPwd, remember ? "true" : "false")
+  if (!remember) {
+    kvStorage.set(STORAGE_KEYS.password, "")
+  }
+}
+
+export function getSavedPassword(): string {
+  if (!getRememberPassword()) return ""
+  return kvStorage.get(STORAGE_KEYS.password) || ""
+}
+
+export function getWifiProfiles(): WifiProfile[] {
+  const raw = kvStorage.get(STORAGE_KEYS.wifiProfiles)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as WifiProfile[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveWifiProfiles(profiles: WifiProfile[]): void {
+  kvStorage.set(STORAGE_KEYS.wifiProfiles, JSON.stringify(profiles))
+}
+
+export function getActiveWifiId(): string {
+  return kvStorage.get(STORAGE_KEYS.activeWifiId) || ""
+}
+
+export function setActiveWifiProfile(profile: WifiProfile | null): void {
+  if (!profile) {
+    kvStorage.set(STORAGE_KEYS.activeWifiId, "")
+    return
+  }
+  kvStorage.set(STORAGE_KEYS.activeWifiId, profile.id)
+  const draft = getPunchDraft()
+  savePunchDraft({
+    ...draft,
+    wifiSsid: profile.wifiSsid,
+    wifiBssid: profile.wifiBssid,
+  })
+}
+
+export function upsertWifiProfile(input: {
+  id?: string
+  name: string
+  wifiSsid: string
+  wifiBssid: string
+}): WifiProfile {
+  const list = getWifiProfiles()
+  const cleanName = input.name.trim() || input.wifiSsid.trim() || "未命名 WiFi"
+  const cleanSsid = input.wifiSsid.trim()
+  const cleanBssid = input.wifiBssid.trim()
+
+  if (input.id) {
+    const idx = list.findIndex((item) => item.id === input.id)
+    if (idx >= 0) {
+      const updated: WifiProfile = {
+        id: input.id,
+        name: cleanName,
+        wifiSsid: cleanSsid,
+        wifiBssid: cleanBssid,
+      }
+      list[idx] = updated
+      saveWifiProfiles(list)
+      if (getActiveWifiId() === updated.id) {
+        setActiveWifiProfile(updated)
+      }
+      return updated
+    }
+  }
+
+  const created: WifiProfile = {
+    id: "wifi-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    name: cleanName,
+    wifiSsid: cleanSsid,
+    wifiBssid: cleanBssid,
+  }
+  list.push(created)
+  saveWifiProfiles(list)
+  if (!getActiveWifiId()) {
+    setActiveWifiProfile(created)
+  }
+  return created
+}
+
+export function deleteWifiProfile(id: string): WifiProfile[] {
+  const next = getWifiProfiles().filter((item) => item.id !== id)
+  saveWifiProfiles(next)
+  if (getActiveWifiId() === id) {
+    setActiveWifiProfile(next[0] || null)
+  }
+  return next
 }
 
 export function getUserInfo(): LoginUserInfo | null {
@@ -341,6 +454,11 @@ export async function loginWithPassword(
   const tenantId = userInfo.relTenantIds != null ? String(userInfo.relTenantIds) : ""
 
   kvStorage.set(STORAGE_KEYS.account, account)
+  if (getRememberPassword()) {
+    kvStorage.set(STORAGE_KEYS.password, password)
+  } else {
+    kvStorage.set(STORAGE_KEYS.password, "")
+  }
   kvStorage.set(STORAGE_KEYS.token, token)
   kvStorage.set(STORAGE_KEYS.tenantId, tenantId)
   kvStorage.set(STORAGE_KEYS.userInfo, JSON.stringify(userInfo))
