@@ -75,7 +75,7 @@ const kvStorage = {
   },
 }
 
-export const DEFAULT_BASE_URL = "http://oa.xd.sidwit.com/oa"
+export const DEFAULT_BASE_URL = ""
 
 const STORAGE_KEYS = {
   baseUrl: "xdzsoa_base_url",
@@ -201,7 +201,7 @@ export function getBaseUrl(): string {
 
 export function setBaseUrl(url: string): void {
   const clean = url.trim().replace(/\/+$/, "")
-  kvStorage.set(STORAGE_KEYS.baseUrl, clean || DEFAULT_BASE_URL)
+  kvStorage.set(STORAGE_KEYS.baseUrl, clean)
 }
 
 export function getToken(): string {
@@ -450,6 +450,9 @@ export async function loginWithPassword(
   baseUrlInput?: string
 ): Promise<{ token: string; userInfo: LoginUserInfo }> {
   const cleanBaseUrl = (baseUrlInput || getBaseUrl()).trim().replace(/\/+$/, "")
+  if (!cleanBaseUrl) {
+    throw new Error("请先填写服务器接口地址")
+  }
   setBaseUrl(cleanBaseUrl)
 
   const encryptedPassword = rsaEncryptString(password)
@@ -650,21 +653,29 @@ export interface WorkReportItem {
   [key: string]: unknown
 }
 
+export interface WorkReportPageResult {
+  records: WorkReportItem[]
+  hasMore: boolean
+}
+
 /**
- * 查询自己的工作日报列表
+ * 查询自己的工作日报列表（分页）
  */
 export async function fetchMyDailyReports(params: {
   searchStartDate: string
   searchEndDate: string
   pageNo?: number
   pageSize?: number
-}): Promise<WorkReportItem[]> {
+}): Promise<WorkReportPageResult> {
   const user = getUserInfo()
   const reportUserName =
     (user?.realname as string) || (user?.username as string) || ""
+  const pageNo = params.pageNo ?? 1
+  const pageSize = params.pageSize ?? 10
 
   const { data } = await requestJson<
-    WorkReportItem[] | { records?: WorkReportItem[] }
+    | WorkReportItem[]
+    | { records?: WorkReportItem[]; total?: number; pages?: number; current?: number }
   >("/work/oaWorkReport/list", {
     method: "GET",
     query: {
@@ -673,14 +684,22 @@ export async function fetchMyDailyReports(params: {
       searchStartDate: params.searchStartDate,
       searchEndDate: params.searchEndDate,
       reportUserName,
-      pageNo: params.pageNo ?? 1,
-      pageSize: params.pageSize ?? 20,
+      pageNo,
+      pageSize,
     },
   })
 
-  if (Array.isArray(data)) return data
-  if (data && Array.isArray(data.records)) return data.records
-  return []
+  if (Array.isArray(data)) {
+    return { records: data, hasMore: data.length >= pageSize }
+  }
+  if (data && Array.isArray(data.records)) {
+    const hasMore =
+      typeof data.pages === "number" && typeof data.current === "number"
+        ? data.current < data.pages
+        : data.records.length >= pageSize
+    return { records: data.records, hasMore }
+  }
+  return { records: [], hasMore: false }
 }
 
 /**

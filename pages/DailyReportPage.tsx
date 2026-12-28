@@ -2,6 +2,7 @@ import {
   Button,
   DatePicker,
   HStack,
+  Image,
   List,
   NavigationLink,
   Section,
@@ -23,6 +24,8 @@ import { sendLocalNotification, showAlert, stripHtml } from "../utils/feedback"
 interface DailyReportPageProps {
   onAuthExpired: () => void
 }
+
+const PAGE_SIZE = 10
 
 function formatDateYmd(ts: number): string {
   const dt = new Date(ts)
@@ -184,19 +187,38 @@ function DailyReportAddPage({
 export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   const range = getMonthRange()
   const [reports, setReports] = useState<WorkReportItem[]>([])
+  const [pageNo, setPageNo] = useState<number>(1)
+  const [hasMore, setHasMore] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(false)
+  const [loadingMore, setLoadingMore] = useState<boolean>(false)
 
-  const loadReports = async (silent = false) => {
-    if (loading) return
-    setLoading(true)
+  const loadPage = async (targetPage: number, silent = false) => {
+    const isRefresh = targetPage === 1
+    if (isRefresh && loading) return
+    if (!isRefresh && loadingMore) return
+
+    if (isRefresh) {
+      setLoading(true)
+    } else {
+      setLoadingMore(true)
+    }
+
     try {
-      const list = await fetchMyDailyReports({
+      const res = await fetchMyDailyReports({
         searchStartDate: range.start,
         searchEndDate: range.end,
+        pageNo: targetPage,
+        pageSize: PAGE_SIZE,
       })
-      setReports(list)
-      if (!silent && list.length === 0) {
-        await showAlert("提示", "本月暂无日报记录")
+      setPageNo(targetPage)
+      setHasMore(res.hasMore)
+      if (isRefresh) {
+        setReports(res.records)
+        if (!silent && res.records.length === 0) {
+          await showAlert("提示", "本月暂无日报记录")
+        }
+      } else {
+        setReports((prev) => [...prev, ...res.records])
       }
     } catch (err) {
       if (err instanceof AuthExpiredError) {
@@ -208,36 +230,45 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         await showAlert("查询失败", err instanceof Error ? err.message : String(err))
       }
     } finally {
-      setLoading(false)
+      if (isRefresh) {
+        setLoading(false)
+      } else {
+        setLoadingMore(false)
+      }
     }
   }
 
   useEffect(() => {
-    loadReports(true)
+    loadPage(1, true)
   }, [])
 
   return (
-    <List navigationTitle="工作日报">
-      <Section>
-        <NavigationLink
-          destination={
-            <DailyReportAddPage
-              onAdded={() => loadReports(true)}
-              onAuthExpired={onAuthExpired}
-            />
-          }
-        >
-          <Text>新增日报</Text>
-        </NavigationLink>
-        <Button
-          title={loading ? "刷新中..." : "刷新日报"}
-          action={() => loadReports(false)}
-        />
-      </Section>
-
+    <List
+      navigationTitle="工作日报"
+      refreshable={async () => {
+        await loadPage(1, true)
+      }}
+      toolbar={{
+        topBarTrailing: [
+          <NavigationLink
+            key="add-report"
+            destination={
+              <DailyReportAddPage
+                onAdded={() => loadPage(1, true)}
+                onAuthExpired={onAuthExpired}
+              />
+            }
+          >
+            <Image systemName="plus" />
+          </NavigationLink>,
+        ],
+      }}
+    >
       <Section header={<Text>本月我的日报（{reports.length} 条）</Text>}>
         {reports.length === 0 ? (
-          <Text foregroundStyle="secondary">暂无日报数据</Text>
+          <Text foregroundStyle="secondary">
+            {loading ? "加载中..." : "暂无日报数据，下拉可刷新"}
+          </Text>
         ) : (
           reports.map((item, idx) => {
             const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
@@ -266,6 +297,19 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
           })
         )}
       </Section>
+
+      {reports.length > 0 ? (
+        <Section>
+          {hasMore ? (
+            <Button
+              title={loadingMore ? "加载中..." : "加载更多"}
+              action={() => loadPage(pageNo + 1, false)}
+            />
+          ) : (
+            <Text foregroundStyle="secondary">没有更多了</Text>
+          )}
+        </Section>
+      ) : null}
     </List>
   )
 }

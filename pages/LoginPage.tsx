@@ -35,7 +35,12 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   const handleLogin = async () => {
+    const trimmedBaseUrl = baseUrl.trim()
     const trimmedAccount = account.trim()
+    if (!trimmedBaseUrl) {
+      await showAlert("提示", "请输入服务器接口地址")
+      return
+    }
     if (!trimmedAccount) {
       await showAlert("提示", "请输入账号")
       return
@@ -48,7 +53,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
     setLoading(true)
     try {
-      await loginWithPassword(trimmedAccount, password, baseUrl)
+      await loginWithPassword(trimmedAccount, password, trimmedBaseUrl)
       onLoginSuccess()
     } catch (err) {
       await showAlert("登录失败", err instanceof Error ? err.message : String(err))
