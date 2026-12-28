@@ -84,6 +84,26 @@ export async function showConfirm(
 }
 
 /**
+ * 去除 HTML 标签并解码常见实体，保留基础换行
+ */
+export function stripHtml(raw: unknown): string {
+  if (raw == null) return ""
+  let text = String(raw)
+  text = text
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, "\n\n")
+  return text.trim()
+}
+
+/**
  * 发送即时本地系统通知
  */
 export async function sendLocalNotification(title: string, body: string): Promise<void> {

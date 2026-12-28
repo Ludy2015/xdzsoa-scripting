@@ -2,7 +2,6 @@ import {
   Button,
   HStack,
   List,
-  NavigationStack,
   Section,
   Spacer,
   Text,
@@ -25,11 +24,11 @@ import {
 import { showAlert, showConfirm } from "../utils/feedback"
 
 interface WifiConfigPageProps {
-  onBack: () => void
+  onChanged?: () => void
   onAuthExpired: () => void
 }
 
-export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
+export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps) {
   const [profiles, setProfiles] = useState<WifiProfile[]>(getWifiProfiles())
   const [activeId, setActiveId] = useState<string>(getActiveWifiId())
 
@@ -45,6 +44,7 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
   const refreshState = () => {
     setProfiles(getWifiProfiles())
     setActiveId(getActiveWifiId())
+    onChanged?.()
   }
 
   const resetForm = () => {
@@ -155,83 +155,77 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
   }
 
   return (
-    <NavigationStack>
-      <List navigationTitle="WiFi 配置管理">
-        <Section>
-          <Button title="返回考勤打卡" action={onBack} />
-        </Section>
+    <List navigationTitle="WiFi 配置管理">
+      <Section header={<Text>{editingId ? "编辑 WiFi 配置" : "新增 WiFi 配置"}</Text>}>
+        <TextField title="配置名称" value={name} onChanged={setName} />
+        <TextField title="wifiSsid" value={ssid} onChanged={setSsid} />
+        <TextField title="wifiBssid" value={bssid} onChanged={setBssid} />
+        <Button
+          title={editingId ? "保存修改" : "新增配置"}
+          action={handleSave}
+        />
+        {editingId ? (
+          <Button title="取消编辑" foregroundStyle="secondary" action={resetForm} />
+        ) : null}
+      </Section>
 
-        <Section header={<Text>{editingId ? "编辑 WiFi 配置" : "新增 WiFi 配置"}</Text>}>
-          <TextField title="配置名称" value={name} onChanged={setName} />
-          <TextField title="wifiSsid" value={ssid} onChanged={setSsid} />
-          <TextField title="wifiBssid" value={bssid} onChanged={setBssid} />
-          <Button
-            title={editingId ? "保存修改" : "新增配置"}
-            action={handleSave}
-          />
-          {editingId ? (
-            <Button title="取消编辑" foregroundStyle="secondary" action={resetForm} />
-          ) : null}
-        </Section>
-
-        <Section header={<Text>已保存的 WiFi 配置（点击切换）</Text>}>
-          {profiles.length === 0 ? (
-            <Text foregroundStyle="secondary">暂无已保存配置，请新增或从服务端导入</Text>
-          ) : (
-            profiles.map((item) => {
-              const isCurrent = item.id === activeId
-              return (
-                <VStack key={item.id} alignment="leading" spacing={6}>
-                  <HStack>
-                    <Text bold>{item.name}</Text>
-                    <Spacer />
-                    <Text foregroundStyle={isCurrent ? "green" : "secondary"}>
-                      {isCurrent ? "当前使用" : "备用"}
-                    </Text>
-                  </HStack>
-                  <Text font="caption" foregroundStyle="secondary">
-                    SSID: {item.wifiSsid || "-"} | BSSID: {item.wifiBssid || "-"}
-                  </Text>
-                  <HStack spacing={16}>
-                    {!isCurrent ? (
-                      <Button title="设为当前" action={() => handleSelect(item)} />
-                    ) : null}
-                    <Button title="编辑" action={() => handleEdit(item)} />
-                    <Button
-                      title="删除"
-                      foregroundStyle="red"
-                      action={() => handleDelete(item)}
-                    />
-                  </HStack>
-                </VStack>
-              )
-            })
-          )}
-        </Section>
-
-        <Section header={<Text>服务端公司 WiFi 规则</Text>}>
-          <Button
-            title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
-            action={handleSyncToLocal}
-          />
-          <Button
-            title={loadingRules ? "获取中..." : "仅查看服务端规则列表"}
-            action={handleLoadRules}
-          />
-          {remoteRules.map((rule, idx) => {
-            const rSsid = rule.wifiSsid || rule.ssid || ""
-            const rBssid = rule.wifiBssid || rule.bssid || ""
-            const label = rule.name ? `${rule.name} (${rSsid})` : `${rSsid} / ${rBssid}`
+      <Section header={<Text>已保存的 WiFi 配置（点击切换）</Text>}>
+        {profiles.length === 0 ? (
+          <Text foregroundStyle="secondary">暂无已保存配置，请新增或从服务端导入</Text>
+        ) : (
+          profiles.map((item) => {
+            const isCurrent = item.id === activeId
             return (
-              <Button
-                key={rule.id || String(idx)}
-                title={`导入并启用: ${label}`}
-                action={() => handleImportRule(rule)}
-              />
+              <VStack key={item.id} alignment="leading" spacing={6}>
+                <HStack>
+                  <Text bold>{item.name}</Text>
+                  <Spacer />
+                  <Text foregroundStyle={isCurrent ? "green" : "secondary"}>
+                    {isCurrent ? "当前使用" : "备用"}
+                  </Text>
+                </HStack>
+                <Text font="caption" foregroundStyle="secondary">
+                  SSID: {item.wifiSsid || "-"} | BSSID: {item.wifiBssid || "-"}
+                </Text>
+                <HStack spacing={16}>
+                  {!isCurrent ? (
+                    <Button title="设为当前" action={() => handleSelect(item)} />
+                  ) : null}
+                  <Button title="编辑" action={() => handleEdit(item)} />
+                  <Button
+                    title="删除"
+                    foregroundStyle="red"
+                    action={() => handleDelete(item)}
+                  />
+                </HStack>
+              </VStack>
             )
-          })}
-        </Section>
-      </List>
-    </NavigationStack>
+          })
+        )}
+      </Section>
+
+      <Section header={<Text>服务端公司 WiFi 规则</Text>}>
+        <Button
+          title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
+          action={handleSyncToLocal}
+        />
+        <Button
+          title={loadingRules ? "获取中..." : "仅查看服务端规则列表"}
+          action={handleLoadRules}
+        />
+        {remoteRules.map((rule, idx) => {
+          const rSsid = rule.wifiSsid || rule.ssid || ""
+          const rBssid = rule.wifiBssid || rule.bssid || ""
+          const label = rule.name ? `${rule.name} (${rSsid})` : `${rSsid} / ${rBssid}`
+          return (
+            <Button
+              key={rule.id || String(idx)}
+              title={`导入并启用: ${label}`}
+              action={() => handleImportRule(rule)}
+            />
+          )
+        })}
+      </Section>
+    </List>
   )
 }

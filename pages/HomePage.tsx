@@ -2,12 +2,12 @@ import {
   Button,
   HStack,
   List,
+  NavigationLink,
   NavigationStack,
   Section,
   Spacer,
   Text,
   VStack,
-  useState,
 } from "scripting"
 import { clearAuth, getUserInfo } from "../services/api"
 import { showConfirm } from "../utils/feedback"
@@ -18,10 +18,7 @@ interface HomePageProps {
   onLogout: () => void
 }
 
-type ActiveTab = "home" | "attendance" | "dailyReport"
-
 export function HomePage({ onLogout }: HomePageProps) {
-  const [tab, setTab] = useState<ActiveTab>("home")
   const userInfo = getUserInfo()
   const displayName =
     (userInfo?.realname as string) || (userInfo?.username as string) || "已登录用户"
@@ -32,24 +29,6 @@ export function HomePage({ onLogout }: HomePageProps) {
     if (!ok) return
     clearAuth()
     onLogout()
-  }
-
-  if (tab === "attendance") {
-    return (
-      <AttendancePage
-        onBack={() => setTab("home")}
-        onLogout={onLogout}
-      />
-    )
-  }
-
-  if (tab === "dailyReport") {
-    return (
-      <DailyReportPage
-        onBack={() => setTab("home")}
-        onAuthExpired={onLogout}
-      />
-    )
   }
 
   return (
@@ -66,14 +45,12 @@ export function HomePage({ onLogout }: HomePageProps) {
         </Section>
 
         <Section header={<Text>常用功能</Text>}>
-          <Button
-            title="考勤打卡"
-            action={() => setTab("attendance")}
-          />
-          <Button
-            title="工作日报"
-            action={() => setTab("dailyReport")}
-          />
+          <NavigationLink destination={<AttendancePage onLogout={onLogout} />}>
+            <Text>考勤打卡</Text>
+          </NavigationLink>
+          <NavigationLink destination={<DailyReportPage onAuthExpired={onLogout} />}>
+            <Text>工作日报</Text>
+          </NavigationLink>
         </Section>
 
         <Section>
