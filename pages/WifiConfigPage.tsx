@@ -212,7 +212,6 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
         <Section header={<Text>服务端公司 WiFi 规则</Text>}>
           <Button
             title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
-            buttonStyle="borderedProminent"
             action={handleSyncToLocal}
           />
           <Button

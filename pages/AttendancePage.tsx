@@ -360,22 +360,16 @@ export function AttendancePage({ onBack, onLogout }: AttendancePageProps) {
         </Section>
 
         <Section>
-          <HStack>
-            <Spacer />
-            <Button
-              title={
-                submitting
-                  ? "正在打卡..."
-                  : draft.punchType === "clockIn"
-                    ? "立即上班打卡"
-                    : "立即下班打卡"
-              }
-              buttonStyle="borderedProminent"
-              controlSize="large"
-              action={handlePunch}
-            />
-            <Spacer />
-          </HStack>
+          <Button
+            title={
+              submitting
+                ? "正在打卡..."
+                : draft.punchType === "clockIn"
+                  ? "立即上班打卡"
+                  : "立即下班打卡"
+            }
+            action={handlePunch}
+          />
         </Section>
 
         {resultDetail ? (
