@@ -1,0 +1,339 @@
+import { Storage } from "scripting"
+import { rsaEncryptString } from "../utils/rsa"
+
+export const DEFAULT_BASE_URL = "http://oa.xd.sidwit.com/oa"
+
+const STORAGE_KEYS = {
+  baseUrl: "xdzsoa_base_url",
+  token: "xdzsoa_token",
+  tenantId: "xdzsoa_tenant_id",
+  userInfo: "xdzsoa_user_info",
+  account: "xdzsoa_account",
+  deviceCode: "xdzsoa_device_code",
+  punchDraft: "xdzsoa_punch_draft",
+} as const
+
+export interface LoginUserInfo {
+  id?: string
+  username?: string
+  realname?: string
+  relTenantIds?: string | number
+  [key: string]: unknown
+}
+
+export interface TodayAttendance {
+  clockInDone?: boolean
+  clockOutDone?: boolean
+  clockInTime?: string
+  clockOutTime?: string
+  nextAction?: string
+  nextActionLabel?: string
+  attendanceGroup?: string
+  standardClockIn?: string
+  standardClockOut?: string
+  pendingLate?: boolean
+  pendingEarlyLeave?: boolean
+  pendingClockInResultLabel?: string
+  pendingClockOutResult?: string
+  pendingClockOutResultLabel?: string
+  serverDateTime?: string
+  serverTime?: string
+  [key: string]: unknown
+}
+
+export interface WifiRule {
+  id?: string
+  name?: string
+  ssid?: string
+  wifiSsid?: string
+  bssid?: string
+  wifiBssid?: string
+  [key: string]: unknown
+}
+
+export interface PunchDraft {
+  punchType: "clockIn" | "clockOut"
+  fieldMode: boolean
+  source: string
+  wifiSsid: string
+  wifiBssid: string
+  lat: string
+  lng: string
+  address: string
+  photoUrl: string
+  remark: string
+  isUpdate: boolean
+  late: boolean
+  earlyLeave: boolean
+}
+
+export const DEFAULT_PUNCH_DRAFT: PunchDraft = {
+  punchType: "clockIn",
+  fieldMode: false,
+  source: "mobile",
+  wifiSsid: "",
+  wifiBssid: "",
+  lat: "",
+  lng: "",
+  address: "",
+  photoUrl: "",
+  remark: "",
+  isUpdate: false,
+  late: false,
+  earlyLeave: false,
+}
+
+export class AuthExpiredError extends Error {
+  constructor(message = "登录已过期，请重新登录") {
+    super(message)
+    this.name = "AuthExpiredError"
+  }
+}
+
+export function getBaseUrl(): string {
+  const saved = Storage.get<string>(STORAGE_KEYS.baseUrl)
+  const raw = (saved && saved.trim()) || DEFAULT_BASE_URL
+  return raw.replace(/\/+$/, "")
+}
+
+export function setBaseUrl(url: string): void {
+  const clean = url.trim().replace(/\/+$/, "")
+  Storage.set(STORAGE_KEYS.baseUrl, clean || DEFAULT_BASE_URL)
+}
+
+export function getToken(): string {
+  return Storage.get<string>(STORAGE_KEYS.token) || ""
+}
+
+export function getTenantId(): string {
+  return Storage.get<string>(STORAGE_KEYS.tenantId) || ""
+}
+
+export function getSavedAccount(): string {
+  return Storage.get<string>(STORAGE_KEYS.account) || ""
+}
+
+export function getUserInfo(): LoginUserInfo | null {
+  const raw = Storage.get<string>(STORAGE_KEYS.userInfo)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as LoginUserInfo
+  } catch {
+    return null
+  }
+}
+
+export function clearAuth(): void {
+  Storage.set(STORAGE_KEYS.token, "")
+  Storage.set(STORAGE_KEYS.tenantId, "")
+  Storage.set(STORAGE_KEYS.userInfo, "")
+}
+
+export function getPunchDraft(): PunchDraft {
+  const raw = Storage.get<string>(STORAGE_KEYS.punchDraft)
+  if (!raw) return { ...DEFAULT_PUNCH_DRAFT }
+  try {
+    return { ...DEFAULT_PUNCH_DRAFT, ...(JSON.parse(raw) as Partial<PunchDraft>) }
+  } catch {
+    return { ...DEFAULT_PUNCH_DRAFT }
+  }
+}
+
+export function savePunchDraft(draft: PunchDraft): void {
+  Storage.set(STORAGE_KEYS.punchDraft, JSON.stringify(draft))
+}
+
+function getOrCreateDeviceCode(): string {
+  const existing = Storage.get<string>(STORAGE_KEYS.deviceCode)
+  if (existing) return existing
+  const generated =
+    "scripting-" +
+    Date.now().toString(36) +
+    "-" +
+    Math.random().toString(36).slice(2, 10)
+  Storage.set(STORAGE_KEYS.deviceCode, generated)
+  return generated
+}
+
+interface ApiEnvelope<T = unknown> {
+  code?: number
+  message?: string
+  msg?: string
+  data?: T
+  result?: T
+  success?: boolean
+}
+
+async function requestJson<T>(
+  path: string,
+  options: {
+    method?: "GET" | "POST"
+    body?: Record<string, unknown>
+    withAuth?: boolean
+    baseUrlOverride?: string
+  } = {}
+): Promise<{ data: T; raw: ApiEnvelope<T> }> {
+  const { method = "GET", body, withAuth = true, baseUrlOverride } = options
+  const baseUrl = (baseUrlOverride || getBaseUrl()).replace(/\/+$/, "")
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`
+  const url = `${baseUrl}${normalizedPath}`
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json; charset=utf-8",
+    Accept: "application/json, text/plain, */*",
+  }
+
+  if (withAuth) {
+    const token = getToken()
+    const tenantId = getTenantId()
+    if (token) headers["X-Access-Token"] = token
+    if (tenantId) headers["tenant-id"] = tenantId
+  }
+
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+  })
+
+  if (response.status === 401) {
+    clearAuth()
+    throw new AuthExpiredError("登录凭证已失效（HTTP 401）")
+  }
+
+  const text = await response.text()
+  let parsed: ApiEnvelope<T>
+  try {
+    parsed = JSON.parse(text) as ApiEnvelope<T>
+  } catch {
+    throw new Error(`服务端返回非 JSON（HTTP ${response.status}）: ${text.slice(0, 120)}`)
+  }
+
+  const code = parsed.code ?? -1
+  if (code === 401) {
+    clearAuth()
+    throw new AuthExpiredError(parsed.message || "登录已过期，请重新登录")
+  }
+
+  if (code !== 200 && code !== 0) {
+    throw new Error(parsed.message || parsed.msg || `请求失败（code: ${code}）`)
+  }
+
+  const payload = (parsed.result !== undefined ? parsed.result : parsed.data) as T
+  return { data: payload, raw: parsed }
+}
+
+/**
+ * 账号密码登录（参考 xdzsoa UserHelper.userLoginRequest）
+ */
+export async function loginWithPassword(
+  account: string,
+  password: string,
+  baseUrlInput?: string
+): Promise<{ token: string; userInfo: LoginUserInfo }> {
+  const cleanBaseUrl = (baseUrlInput || getBaseUrl()).trim().replace(/\/+$/, "")
+  setBaseUrl(cleanBaseUrl)
+
+  const encryptedPassword = rsaEncryptString(password)
+  const params = {
+    appPackage: "com.xdzs.project_manage",
+    deviceInfo: "",
+    deviceCode: getOrCreateDeviceCode(),
+    loginType: 1,
+    deviceType: "3",
+    accountInfo: "",
+    username: account,
+    password: encryptedPassword,
+    lat: "",
+    lng: "",
+  }
+
+  const { data } = await requestJson<{
+    token?: string
+    userInfo?: LoginUserInfo
+  }>("/sys/mLogin", {
+    method: "POST",
+    body: params,
+    withAuth: false,
+    baseUrlOverride: cleanBaseUrl,
+  })
+
+  const token = data?.token || ""
+  if (!token) {
+    throw new Error("登录成功但未返回 token")
+  }
+
+  const userInfo = data?.userInfo || {}
+  const tenantId = userInfo.relTenantIds != null ? String(userInfo.relTenantIds) : ""
+
+  Storage.set(STORAGE_KEYS.account, account)
+  Storage.set(STORAGE_KEYS.token, token)
+  Storage.set(STORAGE_KEYS.tenantId, tenantId)
+  Storage.set(STORAGE_KEYS.userInfo, JSON.stringify(userInfo))
+
+  return { token, userInfo }
+}
+
+/**
+ * 获取今日考勤状态
+ */
+export async function fetchTodayAttendance(): Promise<TodayAttendance> {
+  const { data } = await requestJson<TodayAttendance>("/work/attendance/today", {
+    method: "GET",
+  })
+  return data || {}
+}
+
+/**
+ * 获取考勤 WiFi 规则列表
+ */
+export async function fetchWifiRules(): Promise<WifiRule[]> {
+  const { data } = await requestJson<WifiRule[] | { records?: WifiRule[] }>(
+    "/work/attendance/wifiRules",
+    { method: "GET" }
+  )
+  if (Array.isArray(data)) return data
+  if (data && Array.isArray(data.records)) return data.records
+  return []
+}
+
+/**
+ * 提交考勤打卡（上班 / 下班）
+ */
+export async function submitAttendancePunch(
+  draft: PunchDraft
+): Promise<{ path: string; payload: Record<string, unknown>; response: unknown }> {
+  const path =
+    draft.punchType === "clockIn"
+      ? "/work/attendance/clockIn"
+      : "/work/attendance/clockOut"
+
+  const payload: Record<string, unknown> = {
+    source: draft.source.trim() || "mobile",
+  }
+
+  if (draft.fieldMode) {
+    payload.fieldMode = true
+    if (draft.lat.trim()) payload.lat = draft.lat.trim()
+    if (draft.lng.trim()) payload.lng = draft.lng.trim()
+    if (draft.address.trim()) payload.address = draft.address.trim()
+    if (draft.photoUrl.trim()) payload.photoUrl = draft.photoUrl.trim()
+    if (draft.remark.trim()) payload.remark = draft.remark.trim()
+  } else {
+    if (draft.wifiSsid.trim()) payload.wifiSsid = draft.wifiSsid.trim()
+    if (draft.wifiBssid.trim()) payload.wifiBssid = draft.wifiBssid.trim()
+    if (draft.photoUrl.trim()) payload.photoUrl = draft.photoUrl.trim()
+    if (draft.remark.trim()) payload.remark = draft.remark.trim()
+  }
+
+  if (draft.isUpdate) payload.update = true
+  if (draft.punchType === "clockIn" && draft.late) payload.late = true
+  if (draft.punchType === "clockOut" && draft.earlyLeave) payload.earlyLeave = true
+
+  const { raw } = await requestJson(path, {
+    method: "POST",
+    body: payload,
+  })
+
+  return { path, payload, response: raw }
+}

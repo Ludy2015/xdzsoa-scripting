@@ -1,0 +1,9 @@
+{
+  "name": "XDZSOA 考勤打卡",
+  "version": "1.0.0",
+  "description": "账号密码登录与可调参数考勤打卡脚本（参考 xdzsoa）",
+  "icon": "clock.badge.checkmark",
+  "color": "#488AE2",
+  "runInApp": true,
+  "intentInputTypes": []
+}
