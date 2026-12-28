@@ -1,8 +1,8 @@
 import {
   Button,
-  Form,
+  List,
+  NavigationStack,
   Section,
-  SecureField,
   Text,
   TextField,
   useState,
@@ -49,40 +49,42 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   return (
-    <Form navigationTitle="账号登录">
-      <Section header={<Text>账号信息</Text>}>
-        <TextField
-          title="账号"
-          value={account}
-          onChanged={setAccount}
-        />
-        <SecureField
-          title="密码"
-          value={password}
-          onChanged={setPassword}
-        />
-      </Section>
-
-      <Section header={<Text>服务器配置</Text>}>
-        <TextField
-          title="接口地址"
-          value={baseUrl}
-          onChanged={setBaseUrl}
-        />
-      </Section>
-
-      {errorMsg ? (
-        <Section>
-          <Text foregroundStyle="red">{errorMsg}</Text>
+    <NavigationStack>
+      <List navigationTitle="账号登录">
+        <Section header={<Text>账号信息</Text>}>
+          <TextField
+            title="账号"
+            value={account}
+            onChanged={setAccount}
+          />
+          <TextField
+            title="密码"
+            value={password}
+            onChanged={setPassword}
+          />
         </Section>
-      ) : null}
 
-      <Section>
-        <Button
-          title={loading ? "登录中..." : "登录"}
-          action={handleLogin}
-        />
-      </Section>
-    </Form>
+        <Section header={<Text>服务器配置</Text>}>
+          <TextField
+            title="接口地址"
+            value={baseUrl}
+            onChanged={setBaseUrl}
+          />
+        </Section>
+
+        {errorMsg ? (
+          <Section>
+            <Text foregroundStyle="red">{errorMsg}</Text>
+          </Section>
+        ) : null}
+
+        <Section>
+          <Button
+            title={loading ? "登录中..." : "登录"}
+            action={handleLogin}
+          />
+        </Section>
+      </List>
+    </NavigationStack>
   )
 }

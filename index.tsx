@@ -1,4 +1,4 @@
-import { Navigation, NavigationStack, Script, useState } from "scripting"
+import { Navigation, Script, useState } from "scripting"
 import { AttendancePage } from "./pages/AttendancePage"
 import { LoginPage } from "./pages/LoginPage"
 import { getToken } from "./services/api"
@@ -15,11 +15,7 @@ function App() {
 
 async function run() {
   await Navigation.present({
-    element: (
-      <NavigationStack>
-        <App />
-      </NavigationStack>
-    ),
+    element: <App />,
   })
   Script.exit()
 }
