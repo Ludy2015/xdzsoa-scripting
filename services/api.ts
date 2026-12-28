@@ -1,5 +1,79 @@
-import { Storage } from "scripting"
+import { Script } from "scripting"
 import { rsaEncryptString } from "../utils/rsa"
+
+const memoryFallback = new Map<string, string>()
+
+interface GlobalStorageLike {
+  get?: <T = unknown>(key: string) => T | null | undefined
+  set?: (key: string, value: unknown) => void
+}
+
+interface GlobalFileManagerLike {
+  existsSync?: (path: string) => boolean
+  readAsStringSync?: (path: string) => string
+  writeAsStringSync?: (path: string, content: string) => void
+}
+
+function getFileStorePath(): string {
+  const dir = (Script as { directory?: string }).directory
+  return dir ? `${dir}/xdzsoa_store.json` : ""
+}
+
+function readFileStore(): Record<string, string> {
+  const fm = (globalThis as Record<string, unknown>).FileManager as GlobalFileManagerLike | undefined
+  const path = getFileStorePath()
+  if (!fm || !path || typeof fm.readAsStringSync !== "function") return {}
+  try {
+    if (typeof fm.existsSync === "function" && !fm.existsSync(path)) return {}
+    const raw = fm.readAsStringSync(path)
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeFileStore(data: Record<string, string>): void {
+  const fm = (globalThis as Record<string, unknown>).FileManager as GlobalFileManagerLike | undefined
+  const path = getFileStorePath()
+  if (!fm || !path || typeof fm.writeAsStringSync !== "function") return
+  try {
+    fm.writeAsStringSync(path, JSON.stringify(data))
+  } catch {
+    // 忽略写入异常，已有内存兜底
+  }
+}
+
+const kvStorage = {
+  get(key: string): string {
+    const gStorage = (globalThis as Record<string, unknown>).Storage as GlobalStorageLike | undefined
+    if (gStorage && typeof gStorage.get === "function") {
+      try {
+        const val = gStorage.get<string>(key)
+        if (typeof val === "string") return val
+      } catch {
+        // 降级到 FileManager
+      }
+    }
+    const fileData = readFileStore()
+    if (typeof fileData[key] === "string") return fileData[key]
+    return memoryFallback.get(key) || ""
+  },
+  set(key: string, value: string): void {
+    memoryFallback.set(key, value)
+    const gStorage = (globalThis as Record<string, unknown>).Storage as GlobalStorageLike | undefined
+    if (gStorage && typeof gStorage.set === "function") {
+      try {
+        gStorage.set(key, value)
+        return
+      } catch {
+        // 降级到 FileManager
+      }
+    }
+    const fileData = readFileStore()
+    fileData[key] = value
+    writeFileStore(fileData)
+  },
+}
 
 export const DEFAULT_BASE_URL = "http://oa.xd.sidwit.com/oa"
 
@@ -91,30 +165,30 @@ export class AuthExpiredError extends Error {
 }
 
 export function getBaseUrl(): string {
-  const saved = Storage.get<string>(STORAGE_KEYS.baseUrl)
+  const saved = kvStorage.get(STORAGE_KEYS.baseUrl)
   const raw = (saved && saved.trim()) || DEFAULT_BASE_URL
   return raw.replace(/\/+$/, "")
 }
 
 export function setBaseUrl(url: string): void {
   const clean = url.trim().replace(/\/+$/, "")
-  Storage.set(STORAGE_KEYS.baseUrl, clean || DEFAULT_BASE_URL)
+  kvStorage.set(STORAGE_KEYS.baseUrl, clean || DEFAULT_BASE_URL)
 }
 
 export function getToken(): string {
-  return Storage.get<string>(STORAGE_KEYS.token) || ""
+  return kvStorage.get(STORAGE_KEYS.token) || ""
 }
 
 export function getTenantId(): string {
-  return Storage.get<string>(STORAGE_KEYS.tenantId) || ""
+  return kvStorage.get(STORAGE_KEYS.tenantId) || ""
 }
 
 export function getSavedAccount(): string {
-  return Storage.get<string>(STORAGE_KEYS.account) || ""
+  return kvStorage.get(STORAGE_KEYS.account) || ""
 }
 
 export function getUserInfo(): LoginUserInfo | null {
-  const raw = Storage.get<string>(STORAGE_KEYS.userInfo)
+  const raw = kvStorage.get(STORAGE_KEYS.userInfo)
   if (!raw) return null
   try {
     return JSON.parse(raw) as LoginUserInfo
@@ -124,13 +198,13 @@ export function getUserInfo(): LoginUserInfo | null {
 }
 
 export function clearAuth(): void {
-  Storage.set(STORAGE_KEYS.token, "")
-  Storage.set(STORAGE_KEYS.tenantId, "")
-  Storage.set(STORAGE_KEYS.userInfo, "")
+  kvStorage.set(STORAGE_KEYS.token, "")
+  kvStorage.set(STORAGE_KEYS.tenantId, "")
+  kvStorage.set(STORAGE_KEYS.userInfo, "")
 }
 
 export function getPunchDraft(): PunchDraft {
-  const raw = Storage.get<string>(STORAGE_KEYS.punchDraft)
+  const raw = kvStorage.get(STORAGE_KEYS.punchDraft)
   if (!raw) return { ...DEFAULT_PUNCH_DRAFT }
   try {
     return { ...DEFAULT_PUNCH_DRAFT, ...(JSON.parse(raw) as Partial<PunchDraft>) }
@@ -140,18 +214,18 @@ export function getPunchDraft(): PunchDraft {
 }
 
 export function savePunchDraft(draft: PunchDraft): void {
-  Storage.set(STORAGE_KEYS.punchDraft, JSON.stringify(draft))
+  kvStorage.set(STORAGE_KEYS.punchDraft, JSON.stringify(draft))
 }
 
 function getOrCreateDeviceCode(): string {
-  const existing = Storage.get<string>(STORAGE_KEYS.deviceCode)
+  const existing = kvStorage.get(STORAGE_KEYS.deviceCode)
   if (existing) return existing
   const generated =
     "scripting-" +
     Date.now().toString(36) +
     "-" +
     Math.random().toString(36).slice(2, 10)
-  Storage.set(STORAGE_KEYS.deviceCode, generated)
+  kvStorage.set(STORAGE_KEYS.deviceCode, generated)
   return generated
 }
 
@@ -266,10 +340,10 @@ export async function loginWithPassword(
   const userInfo = data?.userInfo || {}
   const tenantId = userInfo.relTenantIds != null ? String(userInfo.relTenantIds) : ""
 
-  Storage.set(STORAGE_KEYS.account, account)
-  Storage.set(STORAGE_KEYS.token, token)
-  Storage.set(STORAGE_KEYS.tenantId, tenantId)
-  Storage.set(STORAGE_KEYS.userInfo, JSON.stringify(userInfo))
+  kvStorage.set(STORAGE_KEYS.account, account)
+  kvStorage.set(STORAGE_KEYS.token, token)
+  kvStorage.set(STORAGE_KEYS.tenantId, tenantId)
+  kvStorage.set(STORAGE_KEYS.userInfo, JSON.stringify(userInfo))
 
   return { token, userInfo }
 }
