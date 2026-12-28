@@ -19,6 +19,7 @@ import {
   getActiveWifiId,
   getWifiProfiles,
   setActiveWifiProfile,
+  syncWifiRulesToLocal,
   upsertWifiProfile,
 } from "../services/api"
 import { showAlert, showConfirm } from "../utils/feedback"
@@ -39,6 +40,7 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
 
   const [remoteRules, setRemoteRules] = useState<WifiRule[]>([])
   const [loadingRules, setLoadingRules] = useState<boolean>(false)
+  const [syncing, setSyncing] = useState<boolean>(false)
 
   const refreshState = () => {
     setProfiles(getWifiProfiles())
@@ -113,6 +115,31 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
     }
   }
 
+  const handleSyncToLocal = async () => {
+    if (syncing) return
+    setSyncing(true)
+    try {
+      const res = await syncWifiRulesToLocal()
+      refreshState()
+      if (res.totalFetched === 0) {
+        await showAlert("提示", "服务端暂未返回可用 WiFi 规则")
+      } else {
+        await showAlert(
+          "同步完成",
+          `共拉取 ${res.totalFetched} 条规则，新增保存 ${res.addedCount} 条到本地配置`
+        )
+      }
+    } catch (err) {
+      if (err instanceof AuthExpiredError) {
+        onAuthExpired()
+        return
+      }
+      await showAlert("同步失败", err instanceof Error ? err.message : String(err))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   const handleImportRule = async (rule: WifiRule) => {
     const rSsid = rule.wifiSsid || rule.ssid || ""
     const rBssid = rule.wifiBssid || rule.bssid || ""
@@ -184,7 +211,12 @@ export function WifiConfigPage({ onBack, onAuthExpired }: WifiConfigPageProps) {
 
         <Section header={<Text>服务端公司 WiFi 规则</Text>}>
           <Button
-            title={loadingRules ? "获取中..." : "拉取公司 WiFi 规则"}
+            title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
+            buttonStyle="borderedProminent"
+            action={handleSyncToLocal}
+          />
+          <Button
+            title={loadingRules ? "获取中..." : "仅查看服务端规则列表"}
             action={handleLoadRules}
           />
           {remoteRules.map((rule, idx) => {

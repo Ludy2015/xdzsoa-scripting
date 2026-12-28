@@ -32,10 +32,30 @@ import { sendLocalNotification, showAlert, showConfirm } from "../utils/feedback
 import { WifiConfigPage } from "./WifiConfigPage"
 
 interface AttendancePageProps {
+  onBack: () => void
   onLogout: () => void
 }
 
-export function AttendancePage({ onLogout }: AttendancePageProps) {
+function parseServerDate(raw?: string): Date {
+  if (!raw) return new Date()
+  const normalized = raw.trim().replace(" ", "T")
+  const d = new Date(normalized)
+  return Number.isNaN(d.getTime()) ? new Date() : d
+}
+
+function isBeforeStandardClockOut(standardClockOut?: string, now?: Date): boolean {
+  if (!standardClockOut) return false
+  const parts = standardClockOut.trim().split(":")
+  if (parts.length < 2) return false
+  const h = Number(parts[0])
+  const m = Number(parts[1])
+  if (Number.isNaN(h) || Number.isNaN(m)) return false
+  const cur = now || new Date()
+  const std = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), h, m, 0)
+  return cur.getTime() < std.getTime()
+}
+
+export function AttendancePage({ onBack, onLogout }: AttendancePageProps) {
   const userInfo = getUserInfo()
   const displayName =
     (userInfo?.realname as string) || (userInfo?.username as string) || "已登录用户"
@@ -105,7 +125,57 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
     const modeLabel = draft.fieldMode ? "外勤模式" : `WiFi (${draft.wifiSsid || "未填"})`
 
     try {
-      const res = await submitAttendancePunch(draft)
+      // 1. 点击打卡前先即时同步服务端 today 状态（参考 xdzsoa _onPunchTap）
+      const latestToday = await fetchTodayAttendance()
+      setToday(latestToday)
+
+      const nextAction = (latestToday.nextAction || "").trim()
+      const nextLabel = (latestToday.nextActionLabel || "").trim()
+      const isUpdate = nextLabel.includes("更新") || nextLabel.includes("再次")
+      const serverNow = parseServerDate(latestToday.serverDateTime || latestToday.serverTime)
+
+      if (nextAction !== "clockIn" && nextAction !== "clockOut") {
+        await showAlert("无法打卡", nextLabel || "当前不可打卡")
+        return
+      }
+
+      if (nextAction !== draft.punchType) {
+        const expectedName = nextAction === "clockIn" ? "上班打卡" : "下班打卡"
+        const ok = await showConfirm(
+          "打卡类型提示",
+          `服务端当前状态为「${expectedName}」，与当前选择的「${actionName}」不一致，是否继续？`,
+          "继续打卡"
+        )
+        if (!ok) return
+      }
+
+      // 2. 下班卡（非更新）与上班卡间隔不少于 2 分钟（参考 AttendancePunchGuard）
+      if (draft.punchType === "clockOut" && !isUpdate && latestToday.clockInTime) {
+        const clockInDate = parseServerDate(latestToday.clockInTime)
+        const diffMs = serverNow.getTime() - clockInDate.getTime()
+        if (diffMs >= 0 && diffMs < 2 * 60 * 1000) {
+          await showAlert("打卡间隔过短", "距离上班打卡不足 2 分钟，请稍后再试")
+          return
+        }
+      }
+
+      // 3. 迟到/早退状态校验（对齐原项目）
+      const isLate =
+        draft.punchType === "clockIn" && !isUpdate && Boolean(latestToday.pendingLate)
+      const isEarlyLeave =
+        draft.punchType === "clockOut" &&
+        (Boolean(latestToday.pendingEarlyLeave) ||
+          latestToday.pendingClockOutResult === "early" ||
+          (!isUpdate && isBeforeStandardClockOut(latestToday.standardClockOut, serverNow)))
+
+      const effectiveDraft: PunchDraft = {
+        ...draft,
+        isUpdate: draft.isUpdate || isUpdate,
+        late: draft.late || isLate,
+        earlyLeave: draft.earlyLeave || isEarlyLeave,
+      }
+
+      const res = await submitAttendancePunch(effectiveDraft)
       const nowTime = new Date().toLocaleTimeString()
       const msg = `${actionName}成功！\n方式：${modeLabel}\n时间：${nowTime}`
       setResultDetail(
@@ -149,6 +219,10 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
   return (
     <NavigationStack>
       <List navigationTitle="考勤打卡">
+        <Section>
+          <Button title="返回主页" action={onBack} />
+        </Section>
+
         <Section header={<Text>当前账号与今日状态</Text>}>
           <HStack>
             <Text>当前用户</Text>
@@ -230,7 +304,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
               onChanged={(val: string) => updateDraft({ wifiBssid: val })}
             />
             <Button
-              title="管理 WiFi 配置（新增 / 编辑 / 删除）"
+              title="管理 WiFi 配置"
               action={() => setShowWifiConfig(true)}
             />
           </Section>
@@ -286,16 +360,22 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
         </Section>
 
         <Section>
-          <Button
-            title={
-              submitting
-                ? "提交中..."
-                : draft.punchType === "clockIn"
-                  ? "立即上班打卡"
-                  : "立即下班打卡"
-            }
-            action={handlePunch}
-          />
+          <HStack>
+            <Spacer />
+            <Button
+              title={
+                submitting
+                  ? "正在打卡..."
+                  : draft.punchType === "clockIn"
+                    ? "立即上班打卡"
+                    : "立即下班打卡"
+              }
+              buttonStyle="borderedProminent"
+              controlSize="large"
+              action={handlePunch}
+            />
+            <Spacer />
+          </HStack>
         </Section>
 
         {resultDetail ? (

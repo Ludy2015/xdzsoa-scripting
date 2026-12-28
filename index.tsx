@@ -1,5 +1,5 @@
 import { Navigation, Script, useState } from "scripting"
-import { AttendancePage } from "./pages/AttendancePage"
+import { HomePage } from "./pages/HomePage"
 import { LoginPage } from "./pages/LoginPage"
 import { getToken } from "./services/api"
 
@@ -10,7 +10,7 @@ function App() {
     return <LoginPage onLoginSuccess={() => setLoggedIn(true)} />
   }
 
-  return <AttendancePage onLogout={() => setLoggedIn(false)} />
+  return <HomePage onLogout={() => setLoggedIn(false)} />
 }
 
 async function run() {

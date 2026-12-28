@@ -373,15 +373,28 @@ async function requestJson<T>(
   path: string,
   options: {
     method?: "GET" | "POST"
+    query?: Record<string, string | number | boolean | undefined>
     body?: Record<string, unknown>
     withAuth?: boolean
     baseUrlOverride?: string
   } = {}
 ): Promise<{ data: T; raw: ApiEnvelope<T> }> {
-  const { method = "GET", body, withAuth = true, baseUrlOverride } = options
+  const { method = "GET", query, body, withAuth = true, baseUrlOverride } = options
   const baseUrl = (baseUrlOverride || getBaseUrl()).replace(/\/+$/, "")
   const normalizedPath = path.startsWith("/") ? path : `/${path}`
-  const url = `${baseUrl}${normalizedPath}`
+  let url = `${baseUrl}${normalizedPath}`
+
+  if (query) {
+    const pairs: string[] = []
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== "") {
+        pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+      }
+    }
+    if (pairs.length > 0) {
+      url += (url.includes("?") ? "&" : "?") + pairs.join("&")
+    }
+  }
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
@@ -575,6 +588,137 @@ export async function fetchWifiRules(): Promise<WifiRule[]> {
   }
 
   return results
+}
+
+/**
+ * 从服务端拉取 WiFi 规则并一键去重合并保存到本地配置列表
+ */
+export async function syncWifiRulesToLocal(): Promise<{
+  totalFetched: number
+  addedCount: number
+  profiles: WifiProfile[]
+}> {
+  const rules = await fetchWifiRules()
+  const existing = getWifiProfiles()
+  let addedCount = 0
+
+  for (const r of rules) {
+    const ssid = (r.wifiSsid || r.ssid || "").trim()
+    const bssid = (r.wifiBssid || r.bssid || "").trim()
+    if (!ssid && !bssid) continue
+
+    const duplicated = existing.some(
+      (p) =>
+        (bssid && p.wifiBssid.toLowerCase() === bssid.toLowerCase()) ||
+        (!bssid && ssid && p.wifiSsid === ssid)
+    )
+    if (duplicated) continue
+
+    existing.push({
+      id: "wifi-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+      name: (r.name || ssid || bssid).trim(),
+      wifiSsid: ssid,
+      wifiBssid: bssid,
+    })
+    addedCount++
+  }
+
+  saveWifiProfiles(existing)
+  if (!getActiveWifiId() && existing.length > 0) {
+    setActiveWifiProfile(existing[0])
+  }
+
+  return {
+    totalFetched: rules.length,
+    addedCount,
+    profiles: existing,
+  }
+}
+
+export interface WorkReportItem {
+  id?: string
+  workType?: string
+  reportDate?: string
+  createTime?: string
+  reportUserName?: string
+  workContent?: string
+  todayWork?: string
+  content?: string
+  planContent?: string
+  tomorrowPlan?: string
+  remark?: string
+  [key: string]: unknown
+}
+
+/**
+ * 查询自己的工作日报列表
+ */
+export async function fetchMyDailyReports(params: {
+  searchStartDate: string
+  searchEndDate: string
+  pageNo?: number
+  pageSize?: number
+}): Promise<WorkReportItem[]> {
+  const user = getUserInfo()
+  const reportUserName =
+    (user?.realname as string) || (user?.username as string) || ""
+
+  const { data } = await requestJson<
+    WorkReportItem[] | { records?: WorkReportItem[] }
+  >("/work/oaWorkReport/list", {
+    method: "GET",
+    query: {
+      _t: Date.now(),
+      workType: "daily",
+      searchStartDate: params.searchStartDate,
+      searchEndDate: params.searchEndDate,
+      reportUserName,
+      pageNo: params.pageNo ?? 1,
+      pageSize: params.pageSize ?? 20,
+    },
+  })
+
+  if (Array.isArray(data)) return data
+  if (data && Array.isArray(data.records)) return data.records
+  return []
+}
+
+/**
+ * 新增工作日报
+ */
+export async function addDailyReport(input: {
+  reportDate: string
+  workContent: string
+  planContent?: string
+  remark?: string
+  apiPath?: string
+}): Promise<unknown> {
+  const user = getUserInfo()
+  const reportUserName =
+    (user?.realname as string) || (user?.username as string) || ""
+  const path = (input.apiPath || "/work/oaWorkReport/add").trim()
+
+  const payload: Record<string, unknown> = {
+    workType: "daily",
+    reportDate: input.reportDate.trim(),
+    reportUserName,
+    workContent: input.workContent.trim(),
+    content: input.workContent.trim(),
+    todayWork: input.workContent.trim(),
+  }
+  if (input.planContent?.trim()) {
+    payload.planContent = input.planContent.trim()
+    payload.tomorrowPlan = input.planContent.trim()
+  }
+  if (input.remark?.trim()) {
+    payload.remark = input.remark.trim()
+  }
+
+  const { raw } = await requestJson(path, {
+    method: "POST",
+    body: payload,
+  })
+  return raw
 }
 
 /**
