@@ -136,6 +136,24 @@ export interface WifiRule {
   [key: string]: unknown
 }
 
+function normalizeRuleItem(item: Record<string, unknown>, idx: number): WifiRule | null {
+  const ssid = String(
+    item.ssid ?? item.wifiSsid ?? item.wifiName ?? item.ssidName ?? item.name ?? ""
+  ).trim()
+  const bssid = String(
+    item.bssid ?? item.wifiBssid ?? item.mac ?? item.macAddress ?? ""
+  ).trim()
+  const name = String(item.name ?? item.wifiName ?? ssid ?? "").trim()
+  if (!ssid && !bssid) return null
+  return {
+    ...item,
+    id: item.id != null ? String(item.id) : `rule-${idx}`,
+    name: name || ssid || bssid,
+    wifiSsid: ssid,
+    wifiBssid: bssid,
+  }
+}
+
 export interface PunchDraft {
   punchType: "clockIn" | "clockOut"
   fieldMode: boolean
@@ -477,16 +495,86 @@ export async function fetchTodayAttendance(): Promise<TodayAttendance> {
 }
 
 /**
- * 获取考勤 WiFi 规则列表
+ * 获取考勤 WiFi 规则列表（对齐原项目 attendance_manage_page.dart _parseWifiHotspots）
  */
 export async function fetchWifiRules(): Promise<WifiRule[]> {
-  const { data } = await requestJson<WifiRule[] | { records?: WifiRule[] }>(
-    "/work/attendance/wifiRules",
-    { method: "GET" }
-  )
-  if (Array.isArray(data)) return data
-  if (data && Array.isArray(data.records)) return data.records
-  return []
+  const { data } = await requestJson<unknown>("/work/attendance/wifiRules", {
+    method: "GET",
+  })
+  if (!data) return []
+
+  if (Array.isArray(data)) {
+    return data
+      .map((item, idx) =>
+        item && typeof item === "object"
+          ? normalizeRuleItem(item as Record<string, unknown>, idx)
+          : { id: `rule-${idx}`, name: String(item), wifiSsid: String(item), wifiBssid: "" }
+      )
+      .filter((x): x is WifiRule => Boolean(x))
+  }
+
+  if (typeof data !== "object") return []
+  const map = data as Record<string, unknown>
+  const results: WifiRule[] = []
+
+  // 1. 对象数组字段
+  for (const key of ["wifiList", "wifis", "hotspots", "allowedWifis", "wifiRules", "records"]) {
+    const arr = map[key]
+    if (!Array.isArray(arr)) continue
+    arr.forEach((item, idx) => {
+      if (item && typeof item === "object") {
+        const normalized = normalizeRuleItem(item as Record<string, unknown>, results.length + idx)
+        if (normalized) results.push(normalized)
+      } else if (typeof item === "string" && item.trim()) {
+        results.push({
+          id: `rule-${results.length}`,
+          name: item.trim(),
+          wifiSsid: item.trim(),
+          wifiBssid: "",
+        })
+      }
+    })
+  }
+  if (results.length > 0) return results
+
+  // 2. 平铺的 SSID / BSSID 列表字段
+  const ssids: string[] = []
+  for (const key of ["allowedSsids", "ssids", "wifiNames", "wifiSsids"]) {
+    const arr = map[key]
+    if (Array.isArray(arr)) {
+      for (const s of arr) {
+        const text = String(s ?? "").trim()
+        if (text && !ssids.includes(text)) ssids.push(text)
+      }
+    }
+  }
+
+  const bssids: string[] = []
+  for (const key of ["allowedBssids", "allowedBSSID", "bssids", "wifiBssids"]) {
+    const arr = map[key]
+    if (Array.isArray(arr)) {
+      for (const b of arr) {
+        const text = String(b ?? "").trim()
+        if (text && !bssids.includes(text)) bssids.push(text)
+      }
+    }
+  }
+
+  const maxLen = Math.max(ssids.length, bssids.length)
+  for (let i = 0; i < maxLen; i++) {
+    const ssid = ssids[i] || ssids[0] || ""
+    const bssid = bssids[i] || ""
+    if (ssid || bssid) {
+      results.push({
+        id: `rule-flat-${i}`,
+        name: ssid || bssid,
+        wifiSsid: ssid,
+        wifiBssid: bssid,
+      })
+    }
+  }
+
+  return results
 }
 
 /**
