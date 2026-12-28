@@ -160,12 +160,20 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
         <TextField title="配置名称" value={name} onChanged={setName} />
         <TextField title="wifiSsid" value={ssid} onChanged={setSsid} />
         <TextField title="wifiBssid" value={bssid} onChanged={setBssid} />
-        <Button
-          title={editingId ? "保存修改" : "新增配置"}
-          action={handleSave}
-        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={editingId ? "保存修改" : "新增配置"}
+            action={handleSave}
+          />
+          <Spacer />
+        </HStack>
         {editingId ? (
-          <Button title="取消编辑" foregroundStyle="secondary" action={resetForm} />
+          <HStack>
+            <Spacer />
+            <Button title="取消编辑" foregroundStyle="secondary" action={resetForm} />
+            <Spacer />
+          </HStack>
         ) : null}
       </Section>
 
@@ -205,14 +213,22 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
       </Section>
 
       <Section header={<Text>服务端公司 WiFi 规则</Text>}>
-        <Button
-          title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
-          action={handleSyncToLocal}
-        />
-        <Button
-          title={loadingRules ? "获取中..." : "仅查看服务端规则列表"}
-          action={handleLoadRules}
-        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={syncing ? "同步中..." : "从接口一键同步到本地配置"}
+            action={handleSyncToLocal}
+          />
+          <Spacer />
+        </HStack>
+        <HStack>
+          <Spacer />
+          <Button
+            title={loadingRules ? "获取中..." : "仅查看服务端规则列表"}
+            action={handleLoadRules}
+          />
+          <Spacer />
+        </HStack>
         {remoteRules.map((rule, idx) => {
           const rSsid = rule.wifiSsid || rule.ssid || ""
           const rBssid = rule.wifiBssid || rule.bssid || ""

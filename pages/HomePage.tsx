@@ -54,11 +54,15 @@ export function HomePage({ onLogout }: HomePageProps) {
         </Section>
 
         <Section>
-          <Button
-            title="退出登录"
-            foregroundStyle="red"
-            action={handleLogout}
-          />
+          <HStack>
+            <Spacer />
+            <Button
+              title="退出登录"
+              foregroundStyle="red"
+              action={handleLogout}
+            />
+            <Spacer />
+          </HStack>
         </Section>
       </List>
     </NavigationStack>

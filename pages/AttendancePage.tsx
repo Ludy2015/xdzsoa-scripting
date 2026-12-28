@@ -218,10 +218,14 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
             </Text>
           </VStack>
         ) : null}
-        <Button
-          title={loadingToday ? "刷新中..." : "刷新今日状态"}
-          action={() => loadToday(false)}
-        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={loadingToday ? "刷新中..." : "刷新今日状态"}
+            action={() => loadToday(false)}
+          />
+          <Spacer />
+        </HStack>
       </Section>
 
       <Section header={<Text>打卡参数设置</Text>}>
@@ -336,16 +340,20 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
       </Section>
 
       <Section>
-        <Button
-          title={
-            submitting
-              ? "正在打卡..."
-              : draft.punchType === "clockIn"
-                ? "立即上班打卡"
-                : "立即下班打卡"
-          }
-          action={handlePunch}
-        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={
+              submitting
+                ? "正在打卡..."
+                : draft.punchType === "clockIn"
+                  ? "立即上班打卡"
+                  : "立即下班打卡"
+            }
+            action={handlePunch}
+          />
+          <Spacer />
+        </HStack>
       </Section>
 
       {resultDetail ? (

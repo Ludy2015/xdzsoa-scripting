@@ -1,8 +1,10 @@
 import {
   Button,
+  HStack,
   List,
   NavigationStack,
   Section,
+  Spacer,
   Text,
   TextField,
   Toggle,
@@ -92,10 +94,14 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
         </Section>
 
         <Section>
-          <Button
-            title={loading ? "登录中..." : "登录"}
-            action={handleLogin}
-          />
+          <HStack>
+            <Spacer />
+            <Button
+              title={loading ? "登录中..." : "登录"}
+              action={handleLogin}
+            />
+            <Spacer />
+          </HStack>
         </Section>
       </List>
     </NavigationStack>

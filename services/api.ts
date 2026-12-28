@@ -666,10 +666,13 @@ export async function fetchMyDailyReports(params: {
   searchEndDate: string
   pageNo?: number
   pageSize?: number
+  onlyMine?: boolean
 }): Promise<WorkReportPageResult> {
   const user = getUserInfo()
-  const reportUserName =
-    (user?.realname as string) || (user?.username as string) || ""
+  const onlyMine = params.onlyMine !== false
+  const reportUserName = onlyMine
+    ? (user?.realname as string) || (user?.username as string) || ""
+    : ""
   const pageNo = params.pageNo ?? 1
   const pageSize = params.pageSize ?? 10
 

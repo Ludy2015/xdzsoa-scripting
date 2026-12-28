@@ -5,6 +5,7 @@ import {
   Image,
   List,
   NavigationLink,
+  Picker,
   Section,
   Spacer,
   Text,
@@ -147,23 +148,29 @@ function DailyReportAddPage({
       </Section>
 
       <Section header={<Text>工作内容</Text>}>
-        <TextField
-          title="请输入今日工作内容"
-          value={workContent}
-          onChanged={setWorkContent}
-          axis="vertical"
-          frame={{ minHeight: 90 }}
-        />
+        <VStack alignment="leading" frame={{ minHeight: 90, alignment: "topLeading" }}>
+          <TextField
+            title="请输入今日工作内容"
+            value={workContent}
+            onChanged={setWorkContent}
+            axis="vertical"
+            multilineTextAlignment="leading"
+            frame={{ minHeight: 90, alignment: "topLeading" }}
+          />
+        </VStack>
       </Section>
 
       <Section header={<Text>明日计划</Text>}>
-        <TextField
-          title="请输入明日工作计划"
-          value={planContent}
-          onChanged={setPlanContent}
-          axis="vertical"
-          frame={{ minHeight: 90 }}
-        />
+        <VStack alignment="leading" frame={{ minHeight: 90, alignment: "topLeading" }}>
+          <TextField
+            title="请输入明日工作计划"
+            value={planContent}
+            onChanged={setPlanContent}
+            axis="vertical"
+            multilineTextAlignment="leading"
+            frame={{ minHeight: 90, alignment: "topLeading" }}
+          />
+        </VStack>
       </Section>
 
       <Section header={<Text>备注（可选）</Text>}>
@@ -175,10 +182,14 @@ function DailyReportAddPage({
       </Section>
 
       <Section>
-        <Button
-          title={submitting ? "提交中..." : "提交日报"}
-          action={handleSubmit}
-        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={submitting ? "提交中..." : "提交日报"}
+            action={handleSubmit}
+          />
+          <Spacer />
+        </HStack>
       </Section>
     </List>
   )
@@ -186,13 +197,18 @@ function DailyReportAddPage({
 
 export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   const range = getMonthRange()
+  const [scope, setScope] = useState<"mine" | "all">("mine")
   const [reports, setReports] = useState<WorkReportItem[]>([])
   const [pageNo, setPageNo] = useState<number>(1)
   const [hasMore, setHasMore] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(false)
   const [loadingMore, setLoadingMore] = useState<boolean>(false)
 
-  const loadPage = async (targetPage: number, silent = false) => {
+  const loadPage = async (
+    targetPage: number,
+    silent = false,
+    targetScope: "mine" | "all" = scope
+  ) => {
     const isRefresh = targetPage === 1
     if (isRefresh && loading) return
     if (!isRefresh && loadingMore) return
@@ -209,6 +225,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         searchEndDate: range.end,
         pageNo: targetPage,
         pageSize: PAGE_SIZE,
+        onlyMine: targetScope === "mine",
       })
       setPageNo(targetPage)
       setHasMore(res.hasMore)
@@ -239,14 +256,23 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   }
 
   useEffect(() => {
-    loadPage(1, true)
-  }, [])
+    loadPage(1, true, scope)
+  }, [scope])
+
+  const handleScopeChange = (val: string) => {
+    const nextScope = val === "all" ? "all" : "mine"
+    if (nextScope === scope) return
+    setReports([])
+    setHasMore(false)
+    setPageNo(1)
+    setScope(nextScope)
+  }
 
   return (
     <List
       navigationTitle="工作日报"
       refreshable={async () => {
-        await loadPage(1, true)
+        await loadPage(1, true, scope)
       }}
       toolbar={{
         topBarTrailing: [
@@ -254,7 +280,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
             key="add-report"
             destination={
               <DailyReportAddPage
-                onAdded={() => loadPage(1, true)}
+                onAdded={() => loadPage(1, true, scope)}
                 onAuthExpired={onAuthExpired}
               />
             }
@@ -264,14 +290,38 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         ],
       }}
     >
-      <Section header={<Text>本月我的日报（{reports.length} 条）</Text>}>
+      <Section>
+        <Picker
+          title="日报范围"
+          value={scope}
+          onChanged={handleScopeChange}
+          pickerStyle="segmented"
+        >
+          <Text tag="mine">我的日报</Text>
+          <Text tag="all">全部日报</Text>
+        </Picker>
+      </Section>
+
+      <Section>
         {reports.length === 0 ? (
-          <Text foregroundStyle="secondary">
-            {loading ? "加载中..." : "暂无日报数据，下拉可刷新"}
-          </Text>
+          <HStack padding={{ vertical: 24 }}>
+            <Spacer />
+            <VStack alignment="center" spacing={8}>
+              <Image
+                systemName={loading ? "arrow.clockwise" : "doc.text"}
+                font="title2"
+                foregroundStyle="secondary"
+              />
+              <Text font="subheadline" foregroundStyle="secondary">
+                {loading ? "正在加载日报..." : "暂无日报记录，下拉可刷新"}
+              </Text>
+            </VStack>
+            <Spacer />
+          </HStack>
         ) : (
           reports.map((item, idx) => {
             const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
+            const authorText = String(item.reportUserName || "")
             const contentText = stripHtml(
               item.workContent || item.todayWork || item.content || ""
             )
@@ -280,15 +330,35 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                 key={String(item.id || idx)}
                 destination={<DailyReportDetailPage item={item} />}
               >
-                <VStack alignment="leading" spacing={6}>
-                  <HStack>
-                    <Text bold>{dateText}</Text>
-                    <Spacer />
-                    <Text font="caption" foregroundStyle="secondary">
-                      {String(item.reportUserName || "")}
+                <VStack alignment="leading" spacing={8} padding={{ vertical: 6 }}>
+                  <HStack spacing={6}>
+                    <Image
+                      systemName="calendar"
+                      font="caption"
+                      foregroundStyle="blue"
+                    />
+                    <Text font="subheadline" bold>
+                      {dateText}
                     </Text>
+                    <Spacer />
+                    {authorText ? (
+                      <HStack spacing={4}>
+                        <Image
+                          systemName="person.circle"
+                          font="caption"
+                          foregroundStyle="secondary"
+                        />
+                        <Text font="caption" foregroundStyle="secondary">
+                          {authorText}
+                        </Text>
+                      </HStack>
+                    ) : null}
                   </HStack>
-                  <Text font="subheadline">
+                  <Text
+                    font="body"
+                    lineLimit={3}
+                    foregroundStyle="primary"
+                  >
                     {contentText || "无正文内容"}
                   </Text>
                 </VStack>
@@ -301,12 +371,20 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
       {reports.length > 0 ? (
         <Section>
           {hasMore ? (
-            <Button
-              title={loadingMore ? "加载中..." : "加载更多"}
-              action={() => loadPage(pageNo + 1, false)}
-            />
+            <HStack>
+              <Spacer />
+              <Button
+                title={loadingMore ? "加载中..." : "加载更多"}
+                action={() => loadPage(pageNo + 1, false)}
+              />
+              <Spacer />
+            </HStack>
           ) : (
-            <Text foregroundStyle="secondary">没有更多了</Text>
+            <HStack>
+              <Spacer />
+              <Text foregroundStyle="secondary">没有更多了</Text>
+              <Spacer />
+            </HStack>
           )}
         </Section>
       ) : null}
