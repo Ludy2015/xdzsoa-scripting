@@ -285,7 +285,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
               <WifiConfigPage onChanged={syncWifiState} onAuthExpired={onLogout} />
             }
           >
-            <Text>管理 WiFi 配置</Text>
+            <Text foregroundStyle="blue">管理 WiFi 配置</Text>
           </NavigationLink>
         </Section>
       ) : (

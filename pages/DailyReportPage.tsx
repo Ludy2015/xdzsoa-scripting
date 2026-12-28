@@ -330,7 +330,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                 key={String(item.id || idx)}
                 destination={<DailyReportDetailPage item={item} />}
               >
-                <VStack alignment="leading" spacing={8} padding={{ vertical: 6 }}>
+                <VStack alignment="leading" spacing={4} padding={{ vertical: 2 }}>
                   <HStack spacing={6}>
                     <Image
                       systemName="calendar"
