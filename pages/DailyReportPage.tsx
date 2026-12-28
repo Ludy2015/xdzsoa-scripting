@@ -220,7 +220,7 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="选择项目">
+    <List tint="systemBlue" listSectionSpacing={10} navigationTitle="选择项目">
       <Section>
         <HStack spacing={8} padding={{ vertical: 2 }}>
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
@@ -257,16 +257,16 @@ function ProjectSelectPage({
         projects.map((p) => (
           <Section key={p.id}>
             <Button action={() => handleChoose(p)}>
-              <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
+              <VStack alignment="leading" spacing={12} padding={{ vertical: 4 }}>
                 <Text font="headline" foregroundStyle="label">
                   {p.name}
                 </Text>
                 <HStack>
-                  <Text font="footnote" foregroundStyle="secondary">
+                  <Text font="footnote" foregroundStyle="gray">
                     {p.parentCodeTypeName || "-"}
                   </Text>
                   <Spacer />
-                  <Text font="footnote" foregroundStyle="secondary">
+                  <Text font="footnote" foregroundStyle="gray">
                     {p.responsiblePersonName || ""}
                   </Text>
                 </HStack>
@@ -411,7 +411,7 @@ function DailyReportAddPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="新增工作日报">
+    <List tint="systemBlue" listSectionSpacing={10} navigationTitle="新增工作日报">
       <Section header={<Text>基础信息</Text>}>
         <HStack>
           <Text>上报人</Text>
@@ -627,6 +627,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   return (
     <List
       tint="systemBlue"
+      listSectionSpacing={10}
       navigationTitle="工作日报"
       refreshable={async () => {
         await loadPage(1, true, scope)
