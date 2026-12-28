@@ -1,5 +1,6 @@
 import {
   Button,
+  Divider,
   HStack,
   Image,
   List,
@@ -257,22 +258,25 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
       </Section>
 
       <Section>
-        <Button action={() => openEditModal()}>
-          <HStack>
-            <Spacer />
-            <Text foregroundStyle="systemBlue">新增 WiFi 配置</Text>
-            <Spacer />
-          </HStack>
-        </Button>
-        <Button action={handleSyncToLocal}>
-          <HStack>
-            <Spacer />
-            <Text foregroundStyle="systemBlue">
-              {syncing ? "同步中..." : "从接口一键同步"}
-            </Text>
-            <Spacer />
-          </HStack>
-        </Button>
+        <VStack spacing={0}>
+          <Button action={() => openEditModal()}>
+            <HStack padding={{ vertical: 10 }}>
+              <Spacer />
+              <Text foregroundStyle="systemBlue">新增 WiFi 配置</Text>
+              <Spacer />
+            </HStack>
+          </Button>
+          <Divider />
+          <Button action={handleSyncToLocal}>
+            <HStack padding={{ vertical: 10 }}>
+              <Spacer />
+              <Text foregroundStyle="systemBlue">
+                {syncing ? "同步中..." : "从接口一键同步"}
+              </Text>
+              <Spacer />
+            </HStack>
+          </Button>
+        </VStack>
       </Section>
     </List>
   )

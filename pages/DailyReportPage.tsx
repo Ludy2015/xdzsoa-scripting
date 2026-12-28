@@ -220,7 +220,7 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="选择项目">
+    <List tint="systemBlue" listStyle="plain" navigationTitle="选择项目">
       <Section>
         <HStack spacing={8} padding={{ vertical: 2 }}>
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
@@ -262,17 +262,14 @@ function ProjectSelectPage({
                 <Text font="headline" foregroundStyle="label">
                   {p.name}
                 </Text>
-                <HStack spacing={12}>
-                  {p.code ? (
-                    <Text font="subheadline" foregroundStyle="label">
-                      {p.code}
-                    </Text>
-                  ) : null}
-                  {p.responsiblePersonName ? (
-                    <Text font="subheadline" foregroundStyle="label">
-                      负责人：{p.responsiblePersonName}
-                    </Text>
-                  ) : null}
+                <HStack>
+                  <Text font="subheadline" foregroundStyle="secondary">
+                    {p.parentCodeTypeName || "-"}
+                  </Text>
+                  <Spacer />
+                  <Text font="subheadline" foregroundStyle="secondary">
+                    {p.responsiblePersonName || ""}
+                  </Text>
                 </HStack>
               </VStack>
             </Button>
@@ -444,14 +441,11 @@ function DailyReportAddPage({
 
       <Section header={<Text>项目明细 *</Text>}>
         {projectRows.map((row, index) => (
-          <VStack key={row.rowId} alignment="leading" spacing={8} padding={{ vertical: 4 }}>
+          <VStack key={row.rowId} alignment="leading" spacing={10} padding={{ vertical: 6 }}>
             <HStack>
-              <HStack spacing={4}>
-                <Image systemName="folder" font="caption" foregroundStyle="systemBlue" />
-                <Text font="subheadline" bold foregroundStyle="systemBlue">
-                  明细 #{index + 1}
-                </Text>
-              </HStack>
+              <Text font="subheadline" bold foregroundStyle="systemBlue">
+                项目明细 {index + 1}
+              </Text>
               <Spacer />
               {projectRows.length > 1 ? (
                 <Button
@@ -475,25 +469,26 @@ function DailyReportAddPage({
                 />
               }
             >
-              <HStack spacing={8}>
-                <Text foregroundStyle="label">项目</Text>
+              <HStack>
+                <Text foregroundStyle="label">选择项目</Text>
                 <Spacer />
                 <Text
-                  font="subheadline"
                   foregroundStyle={row.projectName ? "label" : "systemBlue"}
                   lineLimit={1}
                 >
-                  {row.projectName || "请选择项目"}
+                  {row.projectName || "请选择"}
                 </Text>
               </HStack>
             </NavigationLink>
 
-            <HStack spacing={8}>
-              <Image systemName="clock" font="caption" foregroundStyle="secondary" />
+            <HStack>
+              <Text foregroundStyle="label">工时（小时）</Text>
+              <Spacer />
               <TextField
-                title="工时（小时）"
+                title="请输入工时"
                 value={row.workHours}
                 onChanged={(val) => updateRow(row.rowId, { workHours: val })}
+                multilineTextAlignment="trailing"
               />
             </HStack>
           </VStack>
@@ -632,6 +627,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   return (
     <List
       tint="systemBlue"
+      listStyle="plain"
       navigationTitle="工作日报"
       refreshable={async () => {
         await loadPage(1, true, scope)
@@ -692,34 +688,22 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                 key={String(item.id || idx)}
                 destination={<DailyReportDetailPage item={item} />}
               >
-                <VStack alignment="leading" spacing={4} padding={{ vertical: 2 }}>
-                  <HStack spacing={6}>
-                    <Image
-                      systemName="calendar"
-                      font="caption"
-                      foregroundStyle="systemBlue"
-                    />
-                    <Text font="subheadline" bold>
+                <VStack alignment="leading" spacing={6} padding={{ vertical: 4 }}>
+                  <HStack>
+                    <Text font="headline" bold foregroundStyle="label">
                       {dateText}
                     </Text>
                     <Spacer />
                     {authorText ? (
-                      <HStack spacing={4}>
-                        <Image
-                          systemName="person.circle"
-                          font="caption"
-                          foregroundStyle="secondary"
-                        />
-                        <Text font="caption" foregroundStyle="secondary">
-                          {authorText}
-                        </Text>
-                      </HStack>
+                      <Text font="subheadline" foregroundStyle="secondary">
+                        {authorText}
+                      </Text>
                     ) : null}
                   </HStack>
                   <Text
                     font="body"
                     lineLimit={3}
-                    foregroundStyle="primary"
+                    foregroundStyle="label"
                   >
                     {contentText || "无正文内容"}
                   </Text>
