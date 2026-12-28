@@ -65,8 +65,8 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   return (
-    <NavigationStack>
-      <List navigationTitle="账号登录">
+    <NavigationStack tint="systemBlue">
+      <List tint="systemBlue" navigationTitle="账号登录">
         <Section header={<Text>账号信息</Text>}>
           <TextField
             title="账号"

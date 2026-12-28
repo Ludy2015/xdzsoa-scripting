@@ -195,7 +195,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
   }
 
   return (
-    <List navigationTitle="考勤打卡">
+    <List tint="systemBlue" navigationTitle="考勤打卡">
       <Section header={<Text>当前账号与今日状态</Text>}>
         <HStack>
           <Text>当前用户</Text>
@@ -285,7 +285,11 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
               <WifiConfigPage onChanged={syncWifiState} onAuthExpired={onLogout} />
             }
           >
-            <Text foregroundStyle="blue">管理 WiFi 配置</Text>
+            <HStack>
+              <Spacer />
+              <Text foregroundStyle="systemBlue">管理 WiFi 配置</Text>
+              <Spacer />
+            </HStack>
           </NavigationLink>
         </Section>
       ) : (

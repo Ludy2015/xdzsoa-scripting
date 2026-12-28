@@ -1,6 +1,7 @@
 import {
   Button,
   HStack,
+  Image,
   List,
   NavigationLink,
   NavigationStack,
@@ -32,8 +33,8 @@ export function HomePage({ onLogout }: HomePageProps) {
   }
 
   return (
-    <NavigationStack>
-      <List navigationTitle="工作台">
+    <NavigationStack tint="systemBlue">
+      <List tint="systemBlue" navigationTitle="考勤助手">
         <Section header={<Text>当前账号</Text>}>
           <VStack alignment="leading" spacing={4}>
             <HStack>
@@ -46,10 +47,16 @@ export function HomePage({ onLogout }: HomePageProps) {
 
         <Section header={<Text>常用功能</Text>}>
           <NavigationLink destination={<AttendancePage onLogout={onLogout} />}>
-            <Text>考勤打卡</Text>
+            <HStack spacing={10}>
+              <Image systemName="clock.badge.checkmark" foregroundStyle="systemBlue" />
+              <Text>考勤打卡</Text>
+            </HStack>
           </NavigationLink>
           <NavigationLink destination={<DailyReportPage onAuthExpired={onLogout} />}>
-            <Text>工作日报</Text>
+            <HStack spacing={10}>
+              <Image systemName="doc.text" foregroundStyle="systemBlue" />
+              <Text>工作日报</Text>
+            </HStack>
           </NavigationLink>
         </Section>
 

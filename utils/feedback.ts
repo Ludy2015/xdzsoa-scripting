@@ -10,6 +10,12 @@ interface GlobalDialogLike {
     cancelLabel?: string
     confirmLabel?: string
   }) => Promise<boolean>
+  actionSheet?: (options: {
+    title: string
+    message?: string
+    cancelButton?: boolean
+    actions: Array<{ label: string; destructive?: boolean }>
+  }) => Promise<number | null>
 }
 
 interface GlobalNotificationLike {
@@ -81,6 +87,31 @@ export async function showConfirm(
     }
   }
   return true
+}
+
+/**
+ * 底部动作菜单（Bottom Sheet）
+ */
+export async function showActionSheet(options: {
+  title: string
+  message?: string
+  actions: Array<{ label: string; destructive?: boolean }>
+}): Promise<number | null> {
+  const g = globalThis as Record<string, unknown>
+  const dialog = g.Dialog as GlobalDialogLike | undefined
+  if (dialog && typeof dialog.actionSheet === "function") {
+    try {
+      return await dialog.actionSheet({
+        title: options.title,
+        message: options.message,
+        cancelButton: true,
+        actions: options.actions,
+      })
+    } catch {
+      return null
+    }
+  }
+  return null
 }
 
 /**

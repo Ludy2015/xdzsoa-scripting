@@ -4,6 +4,7 @@ import {
   HStack,
   Image,
   List,
+  Navigation,
   NavigationLink,
   Picker,
   Section,
@@ -16,9 +17,14 @@ import {
 } from "scripting"
 import {
   AuthExpiredError,
+  ProjectDetailRow,
+  ProjectItem,
   WorkReportItem,
   addDailyReport,
   fetchMyDailyReports,
+  fetchProjectSelectList,
+  getUserInfo,
+  resolveCurrentUserDept,
 } from "../services/api"
 import { sendLocalNotification, showAlert, stripHtml } from "../utils/feedback"
 
@@ -47,9 +53,35 @@ function getMonthRange(): { start: string; end: string } {
   }
 }
 
+function createEmptyProjectRow(): ProjectDetailRow {
+  return {
+    rowId: "row-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    projectId: "",
+    projectName: "",
+    workHours: "",
+  }
+}
+
+function parseProjectDetails(raw: unknown): Array<{ projectName?: string; workHours?: number }> {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
 function DailyReportDetailPage({ item }: { item: WorkReportItem }) {
   const dateText = String(item.reportDate || item.createTime || "-")
   const authorText = String(item.reportUserName || "-")
+  const deptText = String(item.reportDeptName || "")
+  const totalHours = item.workHours != null ? String(item.workHours) : ""
+  const projectList = parseProjectDetails(item.projectHoursDetail)
   const contentText = stripHtml(
     item.workContent || item.todayWork || item.content || ""
   )
@@ -57,7 +89,7 @@ function DailyReportDetailPage({ item }: { item: WorkReportItem }) {
   const remarkText = stripHtml(item.remark || "")
 
   return (
-    <List navigationTitle="日报详情">
+    <List tint="systemBlue" navigationTitle="日报详情">
       <Section header={<Text>基本信息</Text>}>
         <HStack>
           <Text>日报日期</Text>
@@ -69,7 +101,35 @@ function DailyReportDetailPage({ item }: { item: WorkReportItem }) {
           <Spacer />
           <Text foregroundStyle="secondary">{authorText}</Text>
         </HStack>
+        {deptText ? (
+          <HStack>
+            <Text>部门</Text>
+            <Spacer />
+            <Text foregroundStyle="secondary">{deptText}</Text>
+          </HStack>
+        ) : null}
+        {totalHours ? (
+          <HStack>
+            <Text>总工时</Text>
+            <Spacer />
+            <Text foregroundStyle="systemBlue">{totalHours} 小时</Text>
+          </HStack>
+        ) : null}
       </Section>
+
+      {projectList.length > 0 ? (
+        <Section header={<Text>项目明细</Text>}>
+          {projectList.map((p, idx) => (
+            <HStack key={String(idx)}>
+              <Text font="subheadline">{String(p.projectName || "未知项目")}</Text>
+              <Spacer />
+              <Text font="subheadline" foregroundStyle="secondary">
+                {p.workHours != null ? `${p.workHours} 小时` : "-"}
+              </Text>
+            </HStack>
+          ))}
+        </Section>
+      ) : null}
 
       <Section header={<Text>工作内容</Text>}>
         <Text>{contentText || "无正文内容"}</Text>
@@ -90,6 +150,144 @@ function DailyReportDetailPage({ item }: { item: WorkReportItem }) {
   )
 }
 
+function ProjectSelectPage({
+  onSelect,
+  onAuthExpired,
+}: {
+  onSelect: (project: ProjectItem) => void
+  onAuthExpired: () => void
+}) {
+  const [keyword, setKeyword] = useState<string>("")
+  const [projects, setProjects] = useState<ProjectItem[]>([])
+  const [pageNo, setPageNo] = useState<number>(1)
+  const [hasMore, setHasMore] = useState<boolean>(false)
+  const [loading, setLoading] = useState<boolean>(false)
+  const [loadingMore, setLoadingMore] = useState<boolean>(false)
+
+  const dismiss =
+    typeof (Navigation as unknown as { useDismiss?: () => () => void }).useDismiss === "function"
+      ? (Navigation as unknown as { useDismiss: () => () => void }).useDismiss()
+      : null
+
+  const loadProjects = async (targetPage: number, searchText = keyword) => {
+    const isRefresh = targetPage === 1
+    if (isRefresh && loading) return
+    if (!isRefresh && loadingMore) return
+
+    if (isRefresh) setLoading(true)
+    else setLoadingMore(true)
+
+    try {
+      const res = await fetchProjectSelectList({
+        name: searchText,
+        pageNo: targetPage,
+        pageSize: PAGE_SIZE,
+      })
+      setPageNo(targetPage)
+      setHasMore(res.hasMore)
+      if (isRefresh) {
+        setProjects(res.records)
+      } else {
+        setProjects((prev) => [...prev, ...res.records])
+      }
+    } catch (err) {
+      if (err instanceof AuthExpiredError) {
+        await showAlert("登录过期", err.message)
+        onAuthExpired()
+        return
+      }
+      await showAlert("查询项目失败", err instanceof Error ? err.message : String(err))
+    } finally {
+      if (isRefresh) setLoading(false)
+      else setLoadingMore(false)
+    }
+  }
+
+  useEffect(() => {
+    loadProjects(1, "")
+  }, [])
+
+  const handleChoose = async (project: ProjectItem) => {
+    onSelect(project)
+    if (dismiss) {
+      dismiss()
+    } else {
+      await showAlert("已选择项目", `${project.name}（请点击左上角返回）`)
+    }
+  }
+
+  return (
+    <List tint="systemBlue" navigationTitle="选择项目">
+      <Section header={<Text>项目搜索</Text>}>
+        <TextField
+          title="输入项目名称关键词"
+          value={keyword}
+          onChanged={setKeyword}
+        />
+        <HStack>
+          <Spacer />
+          <Button
+            title={loading ? "搜索中..." : "搜索项目"}
+            action={() => loadProjects(1, keyword)}
+          />
+          <Spacer />
+        </HStack>
+      </Section>
+
+      <Section header={<Text>项目列表</Text>}>
+        {projects.length === 0 ? (
+          <Text foregroundStyle="secondary">
+            {loading ? "正在加载项目..." : "未找到匹配的项目"}
+          </Text>
+        ) : (
+          projects.map((p) => (
+            <Button
+              key={p.id}
+              action={() => handleChoose(p)}
+            >
+              <VStack alignment="leading" spacing={4} padding={{ vertical: 2 }}>
+                <Text font="subheadline" bold foregroundStyle="primary">
+                  {p.name}
+                </Text>
+                <HStack spacing={8}>
+                  {p.code ? (
+                    <Text font="caption" foregroundStyle="secondary">
+                      {p.code}
+                    </Text>
+                  ) : null}
+                  {p.responsiblePersonName ? (
+                    <Text font="caption" foregroundStyle="secondary">
+                      负责人：{p.responsiblePersonName}
+                    </Text>
+                  ) : null}
+                  {p.payCompany_dictText ? (
+                    <Text font="caption" foregroundStyle="secondary">
+                      {p.payCompany_dictText}
+                    </Text>
+                  ) : null}
+                </HStack>
+              </VStack>
+            </Button>
+          ))
+        )}
+      </Section>
+
+      {projects.length > 0 && hasMore ? (
+        <Section>
+          <HStack>
+            <Spacer />
+            <Button
+              title={loadingMore ? "加载中..." : "加载更多"}
+              action={() => loadProjects(pageNo + 1, keyword)}
+            />
+            <Spacer />
+          </HStack>
+        </Section>
+      ) : null}
+    </List>
+  )
+}
+
 function DailyReportAddPage({
   onAdded,
   onAuthExpired,
@@ -97,18 +295,86 @@ function DailyReportAddPage({
   onAdded: () => void
   onAuthExpired: () => void
 }) {
+  const user = getUserInfo()
+  const userName = (user?.realname as string) || (user?.username as string) || "-"
+
+  const [deptId, setDeptId] = useState<string>(
+    String(user?.departIds || "").split(",")[0].trim()
+  )
+  const [deptName, setDeptName] = useState<string>(String(user?.orgCodeTxt || ""))
+
   const [reportTs, setReportTs] = useState<number>(Date.now())
+  const [projectRows, setProjectRows] = useState<ProjectDetailRow[]>([
+    createEmptyProjectRow(),
+  ])
   const [workContent, setWorkContent] = useState<string>("")
   const [planContent, setPlanContent] = useState<string>("")
   const [remark, setRemark] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
 
+  useEffect(() => {
+    resolveCurrentUserDept().then((dept) => {
+      if (dept.id) setDeptId(dept.id)
+      if (dept.name) setDeptName(dept.name)
+    })
+  }, [])
+
+  const totalHours = Number(
+    projectRows
+      .reduce((sum, row) => {
+        const val = parseFloat(row.workHours)
+        return sum + (Number.isFinite(val) && val > 0 ? val : 0)
+      }, 0)
+      .toFixed(2)
+  )
+
+  const updateRow = (rowId: string, patch: Partial<ProjectDetailRow>) => {
+    setProjectRows((prev) =>
+      prev.map((row) => (row.rowId === rowId ? { ...row, ...patch } : row))
+    )
+  }
+
+  const addRow = () => {
+    setProjectRows((prev) => [...prev, createEmptyProjectRow()])
+  }
+
+  const removeRow = (rowId: string) => {
+    setProjectRows((prev) =>
+      prev.length > 1 ? prev.filter((row) => row.rowId !== rowId) : prev
+    )
+  }
+
   const handleSubmit = async () => {
+    const validDetails: Array<{
+      projectId: string
+      projectName: string
+      workHours: number
+    }> = []
+
+    for (let i = 0; i < projectRows.length; i++) {
+      const row = projectRows[i]
+      if (!row.projectId || !row.projectName) {
+        await showAlert("提示", `第 ${i + 1} 条项目明细请选择项目`)
+        return
+      }
+      const hours = parseFloat(row.workHours)
+      if (!Number.isFinite(hours) || hours <= 0) {
+        await showAlert("提示", `第 ${i + 1} 条项目明细请填写大于 0 的工时`)
+        return
+      }
+      validDetails.push({
+        projectId: row.projectId,
+        projectName: row.projectName,
+        workHours: hours,
+      })
+    }
+
     if (!workContent.trim()) {
       await showAlert("提示", "请填写工作内容")
       return
     }
     if (submitting) return
+
     const reportDate = formatDateYmd(reportTs)
     setSubmitting(true)
     try {
@@ -117,10 +383,14 @@ function DailyReportAddPage({
         workContent,
         planContent,
         remark,
+        projectDetails: validDetails,
+        reportDeptId: deptId,
+        reportDeptName: deptName,
       })
       onAdded()
-      await sendLocalNotification("工作日报提交成功", `日期：${reportDate}`)
+      await sendLocalNotification("工作日报提交成功", `日期：${reportDate} · 工时：${totalHours}h`)
       await showAlert("提交成功", `已提交 ${reportDate} 的工作日报，可点击左上角返回列表`)
+      setProjectRows([createEmptyProjectRow()])
       setWorkContent("")
       setPlanContent("")
       setRemark("")
@@ -137,17 +407,88 @@ function DailyReportAddPage({
   }
 
   return (
-    <List navigationTitle="新增工作日报">
-      <Section header={<Text>日期</Text>}>
+    <List tint="systemBlue" navigationTitle="新增工作日报">
+      <Section header={<Text>基础信息</Text>}>
+        <HStack>
+          <Text>上报人</Text>
+          <Spacer />
+          <Text foregroundStyle="secondary">{userName}</Text>
+        </HStack>
+        <HStack>
+          <Text>上报部门</Text>
+          <Spacer />
+          <Text foregroundStyle="secondary">{deptName || "-"}</Text>
+        </HStack>
         <DatePicker
           title="日报日期"
           value={reportTs}
           onChanged={setReportTs}
           displayedComponents={["date"]}
         />
+        <HStack>
+          <Text>总工时</Text>
+          <Spacer />
+          <Text bold foregroundStyle="systemBlue">
+            {totalHours} 小时
+          </Text>
+        </HStack>
       </Section>
 
-      <Section header={<Text>工作内容</Text>}>
+      <Section header={<Text>项目明细 *</Text>}>
+        {projectRows.map((row, index) => (
+          <VStack key={row.rowId} alignment="leading" spacing={6} padding={{ vertical: 2 }}>
+            <HStack>
+              <Text font="caption" bold foregroundStyle="secondary">
+                项目 #{index + 1}
+              </Text>
+              <Spacer />
+              {projectRows.length > 1 ? (
+                <Button
+                  title="删除"
+                  foregroundStyle="red"
+                  action={() => removeRow(row.rowId)}
+                />
+              ) : null}
+            </HStack>
+
+            <NavigationLink
+              destination={
+                <ProjectSelectPage
+                  onSelect={(project) =>
+                    updateRow(row.rowId, {
+                      projectId: project.id,
+                      projectName: project.name,
+                    })
+                  }
+                  onAuthExpired={onAuthExpired}
+                />
+              }
+            >
+              <HStack>
+                <Text>项目</Text>
+                <Spacer />
+                <Text foregroundStyle={row.projectName ? "primary" : "systemBlue"}>
+                  {row.projectName || "请选择项目"}
+                </Text>
+              </HStack>
+            </NavigationLink>
+
+            <TextField
+              title="工时（小时）"
+              value={row.workHours}
+              onChanged={(val) => updateRow(row.rowId, { workHours: val })}
+            />
+          </VStack>
+        ))}
+
+        <HStack>
+          <Spacer />
+          <Button title="+ 添加项目明细" action={addRow} />
+          <Spacer />
+        </HStack>
+      </Section>
+
+      <Section header={<Text>工作内容 *</Text>}>
         <VStack alignment="leading" frame={{ minHeight: 90, alignment: "topLeading" }}>
           <TextField
             title="请输入今日工作内容"
@@ -270,6 +611,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
 
   return (
     <List
+      tint="systemBlue"
       navigationTitle="工作日报"
       refreshable={async () => {
         await loadPage(1, true, scope)
@@ -335,7 +677,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                     <Image
                       systemName="calendar"
                       font="caption"
-                      foregroundStyle="blue"
+                      foregroundStyle="systemBlue"
                     />
                     <Text font="subheadline" bold>
                       {dateText}

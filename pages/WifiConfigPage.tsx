@@ -3,7 +3,8 @@ import {
   HStack,
   Image,
   List,
-  NavigationLink,
+  Navigation,
+  NavigationStack,
   Section,
   Spacer,
   Text,
@@ -21,14 +22,14 @@ import {
   syncWifiRulesToLocal,
   upsertWifiProfile,
 } from "../services/api"
-import { showAlert, showConfirm } from "../utils/feedback"
+import { showActionSheet, showAlert, showConfirm } from "../utils/feedback"
 
 interface WifiConfigPageProps {
   onChanged?: () => void
   onAuthExpired: () => void
 }
 
-function WifiEditPage({
+function WifiEditModal({
   initial,
   onSaved,
 }: {
@@ -39,6 +40,11 @@ function WifiEditPage({
   const [name, setName] = useState<string>(initial?.name || "")
   const [ssid, setSsid] = useState<string>(initial?.wifiSsid || "")
   const [bssid, setBssid] = useState<string>(initial?.wifiBssid || "")
+
+  const dismiss =
+    typeof (Navigation as unknown as { useDismiss?: () => () => void }).useDismiss === "function"
+      ? (Navigation as unknown as { useDismiss: () => () => void }).useDismiss()
+      : null
 
   const handleSave = async () => {
     if (!ssid.trim() && !bssid.trim()) {
@@ -52,36 +58,49 @@ function WifiEditPage({
       wifiBssid: bssid,
     })
     onSaved()
-    await showAlert(
-      "成功",
-      isEdit ? "WiFi 配置已更新，可点击左上角返回" : "已添加新的 WiFi 配置，可点击左上角返回"
-    )
-    if (!isEdit) {
-      setName("")
-      setSsid("")
-      setBssid("")
+    if (dismiss) {
+      dismiss()
+    } else {
+      await showAlert(
+        "成功",
+        isEdit ? "WiFi 配置已更新" : "已添加新的 WiFi 配置"
+      )
     }
   }
 
   return (
-    <List navigationTitle={isEdit ? "编辑 WiFi 配置" : "新增 WiFi 配置"}>
-      <Section header={<Text>配置信息</Text>}>
-        <TextField title="配置名称" value={name} onChanged={setName} />
-        <TextField title="wifiSsid" value={ssid} onChanged={setSsid} />
-        <TextField title="wifiBssid" value={bssid} onChanged={setBssid} />
-      </Section>
+    <NavigationStack tint="systemBlue">
+      <List
+        tint="systemBlue"
+        navigationTitle={isEdit ? "编辑 WiFi 配置" : "新增 WiFi 配置"}
+        toolbar={
+          dismiss
+            ? {
+                topBarLeading: [
+                  <Button key="cancel" title="取消" action={dismiss} />,
+                ],
+              }
+            : undefined
+        }
+      >
+        <Section header={<Text>配置信息</Text>}>
+          <TextField title="配置名称" value={name} onChanged={setName} />
+          <TextField title="wifiSsid" value={ssid} onChanged={setSsid} />
+          <TextField title="wifiBssid" value={bssid} onChanged={setBssid} />
+        </Section>
 
-      <Section>
-        <HStack>
-          <Spacer />
-          <Button
-            title={isEdit ? "保存修改" : "保存配置"}
-            action={handleSave}
-          />
-          <Spacer />
-        </HStack>
-      </Section>
-    </List>
+        <Section>
+          <HStack>
+            <Spacer />
+            <Button
+              title={isEdit ? "保存修改" : "保存配置"}
+              action={handleSave}
+            />
+            <Spacer />
+          </HStack>
+        </Section>
+      </List>
+    </NavigationStack>
   )
 }
 
@@ -96,18 +115,49 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
     onChanged?.()
   }
 
-  const handleSelect = async (item: WifiProfile) => {
-    setActiveWifiProfile(item)
+  const openEditModal = async (initial?: WifiProfile) => {
+    await Navigation.present({
+      element: <WifiEditModal initial={initial} onSaved={refreshState} />,
+    })
     refreshState()
-    await showAlert("已切换", `当前打卡 WiFi：${item.name}`)
   }
 
-  const handleDelete = async (item: WifiProfile) => {
-    const ok = await showConfirm("删除配置", `确定删除「${item.name}」吗？`, "删除")
-    if (!ok) return
-    deleteWifiProfile(item.id)
-    refreshState()
-    await showAlert("已删除", `已删除「${item.name}」`)
+  const handleCardTap = async (item: WifiProfile) => {
+    const isCurrent = item.id === activeId
+    const actions: Array<{ label: string; destructive?: boolean }> = []
+    const actionKeys: Array<"select" | "edit" | "delete"> = []
+
+    if (!isCurrent) {
+      actions.push({ label: "设为当前使用" })
+      actionKeys.push("select")
+    }
+    actions.push({ label: "编辑配置" })
+    actionKeys.push("edit")
+    actions.push({ label: "删除配置", destructive: true })
+    actionKeys.push("delete")
+
+    const index = await showActionSheet({
+      title: item.name,
+      message: `SSID: ${item.wifiSsid || "-"}  |  BSSID: ${item.wifiBssid || "-"}`,
+      actions,
+    })
+
+    if (index == null || index < 0 || index >= actionKeys.length) return
+    const picked = actionKeys[index]
+
+    if (picked === "select") {
+      setActiveWifiProfile(item)
+      refreshState()
+      await showAlert("已切换", `当前打卡 WiFi：${item.name}`)
+    } else if (picked === "edit") {
+      await openEditModal(item)
+    } else if (picked === "delete") {
+      const ok = await showConfirm("删除配置", `确定删除「${item.name}」吗？`, "删除")
+      if (!ok) return
+      deleteWifiProfile(item.id)
+      refreshState()
+      await showAlert("已删除", `已删除「${item.name}」`)
+    }
   }
 
   const handleSyncToLocal = async () => {
@@ -136,7 +186,7 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
   }
 
   return (
-    <List navigationTitle="WiFi 配置管理">
+    <List tint="systemBlue" navigationTitle="WiFi 配置管理">
       <Section header={<Text>已保存配置</Text>}>
         {profiles.length === 0 ? (
           <HStack padding={{ vertical: 20 }}>
@@ -153,16 +203,24 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
           profiles.map((item) => {
             const isCurrent = item.id === activeId
             return (
-              <VStack key={item.id} alignment="leading" spacing={6} padding={{ vertical: 2 }}>
-                <HStack spacing={8}>
+              <Button key={item.id} action={() => handleCardTap(item)}>
+                <HStack spacing={12} padding={{ vertical: 4 }}>
                   <Image
-                    systemName={isCurrent ? "wifi" : "wifi"}
-                    foregroundStyle={isCurrent ? "blue" : "secondary"}
+                    systemName="wifi"
+                    font="title3"
+                    foregroundStyle={isCurrent ? "systemBlue" : "secondary"}
                   />
-                  <VStack alignment="leading" spacing={2}>
-                    <Text font="subheadline" bold>
-                      {item.name}
-                    </Text>
+                  <VStack alignment="leading" spacing={3}>
+                    <HStack spacing={6}>
+                      <Text font="headline" foregroundStyle="primary">
+                        {item.name}
+                      </Text>
+                      {isCurrent ? (
+                        <Text font="caption" foregroundStyle="systemBlue">
+                          当前使用
+                        </Text>
+                      ) : null}
+                    </HStack>
                     <Text font="caption" foregroundStyle="secondary">
                       SSID: {item.wifiSsid || "-"}
                     </Text>
@@ -174,42 +232,30 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
                   {isCurrent ? (
                     <Image
                       systemName="checkmark.circle.fill"
-                      foregroundStyle="blue"
+                      foregroundStyle="systemBlue"
                     />
-                  ) : null}
+                  ) : (
+                    <Image
+                      systemName="ellipsis.circle"
+                      foregroundStyle="secondary"
+                    />
+                  )}
                 </HStack>
-
-                <HStack spacing={20}>
-                  {!isCurrent ? (
-                    <Button title="设为当前" action={() => handleSelect(item)} />
-                  ) : null}
-                  <NavigationLink
-                    destination={<WifiEditPage initial={item} onSaved={refreshState} />}
-                  >
-                    <Text foregroundStyle="blue">编辑</Text>
-                  </NavigationLink>
-                  <Button
-                    title="删除"
-                    foregroundStyle="red"
-                    action={() => handleDelete(item)}
-                  />
-                </HStack>
-              </VStack>
+              </Button>
             )
           })
         )}
       </Section>
 
       <Section>
-        <NavigationLink
-          destination={<WifiEditPage onSaved={refreshState} />}
-        >
-          <HStack>
-            <Spacer />
-            <Text foregroundStyle="blue">新增 WiFi 配置</Text>
-            <Spacer />
-          </HStack>
-        </NavigationLink>
+        <HStack>
+          <Spacer />
+          <Button
+            title="新增 WiFi 配置"
+            action={() => openEditModal()}
+          />
+          <Spacer />
+        </HStack>
         <HStack>
           <Spacer />
           <Button

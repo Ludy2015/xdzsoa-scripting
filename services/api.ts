@@ -102,6 +102,9 @@ export interface LoginUserInfo {
   id?: string
   username?: string
   realname?: string
+  departIds?: string
+  orgCodeTxt?: string
+  orgCode?: string
   relTenantIds?: string | number
   [key: string]: unknown
 }
@@ -705,38 +708,159 @@ export async function fetchMyDailyReports(params: {
   return { records: [], hasMore: false }
 }
 
+export interface ProjectItem {
+  id: string
+  code?: string
+  name: string
+  payCompany_dictText?: string
+  parentCodeTypeName?: string
+  responsiblePersonName?: string
+  lifecycleStage_dictText?: string
+  createTime?: string
+  [key: string]: unknown
+}
+
+export interface ProjectDetailRow {
+  rowId: string
+  projectId: string
+  projectName: string
+  workHours: string
+}
+
 /**
- * 新增工作日报
+ * 获取当前用户的部门信息（优先从本地 userInfo 读取，缺失时请求 getCurrentUserDeparts）
+ */
+export async function resolveCurrentUserDept(): Promise<{ id: string; name: string }> {
+  const user = getUserInfo()
+  const rawDeptId = String(user?.departIds || "").split(",")[0].trim()
+  const rawDeptName = String(user?.orgCodeTxt || "").trim()
+  if (rawDeptId && rawDeptName) {
+    return { id: rawDeptId, name: rawDeptName }
+  }
+
+  try {
+    const { data } = await requestJson<{
+      list?: Array<{ id?: string; departName?: string }>
+    }>("/sys/user/getCurrentUserDeparts", { method: "GET" })
+    const first = Array.isArray(data?.list) ? data.list[0] : undefined
+    return {
+      id: rawDeptId || String(first?.id || ""),
+      name: rawDeptName || String(first?.departName || ""),
+    }
+  } catch {
+    return { id: rawDeptId, name: rawDeptName }
+  }
+}
+
+/**
+ * 搜索项目列表（用于日报项目明细选择）
+ */
+export async function fetchProjectSelectList(params: {
+  name?: string
+  pageNo?: number
+  pageSize?: number
+}): Promise<{ records: ProjectItem[]; hasMore: boolean }> {
+  const pageNo = params.pageNo ?? 1
+  const pageSize = params.pageSize ?? 10
+  const { data } = await requestJson<
+    ProjectItem[] | { records?: ProjectItem[]; pages?: number; current?: number }
+  >("/farmland/oaProjectInfo/selectList", {
+    method: "GET",
+    query: {
+      _t: Date.now(),
+      payCompany: "",
+      name: (params.name || "").trim(),
+      lifecycleStage_in: "PRESALE,INITIATING,APPROVED,CLOSED",
+      column: "createTime",
+      order: "desc",
+      field:
+        "id,,code,name,budgetAmount,payCompany_dictText,parentCodeTypeName,responsiblePersonName,createTime",
+      pageNo,
+      pageSize,
+    },
+  })
+
+  if (Array.isArray(data)) {
+    return { records: data, hasMore: data.length >= pageSize }
+  }
+  if (data && Array.isArray(data.records)) {
+    const hasMore =
+      typeof data.pages === "number" && typeof data.current === "number"
+        ? data.current < data.pages
+        : data.records.length >= pageSize
+    return { records: data.records, hasMore }
+  }
+  return { records: [], hasMore: false }
+}
+
+function toHtmlParagraphs(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) return ""
+  if (/^<\s*p[\s>]/i.test(trimmed)) return trimmed
+  return trimmed
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => `<p>${line}</p>`)
+    .join("")
+}
+
+function buildReportNo(reportDate: string): string {
+  const ymd = reportDate.replace(/-/g, "") || "20260101"
+  const rand = String(Math.floor(100 + Math.random() * 900))
+  return `RB${ymd}${rand}`
+}
+
+/**
+ * 新增工作日报（对齐 OA Web 端 /work/oaWorkReport/add 接口格式）
  */
 export async function addDailyReport(input: {
   reportDate: string
   workContent: string
   planContent?: string
   remark?: string
-  apiPath?: string
+  projectDetails: Array<{ projectId: string; projectName: string; workHours: number }>
+  reportDeptId?: string
+  reportDeptName?: string
 }): Promise<unknown> {
   const user = getUserInfo()
   const reportUserName =
     (user?.realname as string) || (user?.username as string) || ""
-  const path = (input.apiPath || "/work/oaWorkReport/add").trim()
+  const reportUserId = String(user?.id || "")
+  const dept =
+    input.reportDeptId && input.reportDeptName
+      ? { id: input.reportDeptId, name: input.reportDeptName }
+      : await resolveCurrentUserDept()
 
+  const totalHours = Number(
+    input.projectDetails
+      .reduce((sum, item) => sum + (Number.isFinite(item.workHours) ? item.workHours : 0), 0)
+      .toFixed(2)
+  )
+
+  const reportDate = input.reportDate.trim()
   const payload: Record<string, unknown> = {
-    workType: "daily",
-    reportDate: input.reportDate.trim(),
+    id: "",
+    reportNo: buildReportNo(reportDate),
+    reportDate,
+    weather_dictText: "",
     reportUserName,
-    workContent: input.workContent.trim(),
-    content: input.workContent.trim(),
-    todayWork: input.workContent.trim(),
-  }
-  if (input.planContent?.trim()) {
-    payload.planContent = input.planContent.trim()
-    payload.tomorrowPlan = input.planContent.trim()
-  }
-  if (input.remark?.trim()) {
-    payload.remark = input.remark.trim()
+    reportDeptName: dept.name,
+    reportUserId,
+    reportDeptId: dept.id,
+    workContent: toHtmlParagraphs(input.workContent),
+    workHours: totalHours,
+    workType: "daily",
+    projectHoursDetail: JSON.stringify(input.projectDetails),
+    tomorrowPlan: (input.planContent || "").trim(),
+    needAssist: "",
+    images: "",
+    attachments: "",
+    remark: (input.remark || "").trim(),
+    confirmStatus: "0",
   }
 
-  const { raw } = await requestJson(path, {
+  const { raw } = await requestJson("/work/oaWorkReport/add", {
     method: "POST",
     body: payload,
   })
