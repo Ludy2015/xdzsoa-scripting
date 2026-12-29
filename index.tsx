@@ -14,9 +14,7 @@ function App() {
 }
 
 async function run() {
-  await Navigation.present({
-    element: <App />,
-  })
+  await Navigation.present(<App />)
   Script.exit()
 }
 

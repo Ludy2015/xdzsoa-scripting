@@ -220,7 +220,7 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" listSectionSpacing={10} navigationTitle="选择项目">
+    <List tint="systemBlue" navigationTitle="选择项目">
       <Section>
         <HStack spacing={8} padding={{ vertical: 2 }}>
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
@@ -411,7 +411,7 @@ function DailyReportAddPage({
   }
 
   return (
-    <List tint="systemBlue" listSectionSpacing={10} navigationTitle="新增工作日报">
+    <List tint="systemBlue" navigationTitle="新增工作日报">
       <Section header={<Text>基础信息</Text>}>
         <HStack>
           <Text>上报人</Text>
@@ -486,10 +486,10 @@ function DailyReportAddPage({
             <Text foregroundStyle="label">工时（小时）</Text>
             <Spacer />
             <TextField
-              title="请输入工时"
+              title="工时"
+              prompt="请输入工时"
               value={row.workHours}
               onChanged={(val) => updateRow(row.rowId, { workHours: val })}
-              multilineTextAlignment="trailing"
             />
           </HStack>
         </Section>
@@ -504,29 +504,25 @@ function DailyReportAddPage({
       </Section>
 
       <Section header={<Text>工作内容 *</Text>}>
-        <VStack alignment="leading" frame={{ minHeight: 90, alignment: "topLeading" }}>
-          <TextField
-            title="请输入今日工作内容"
-            value={workContent}
-            onChanged={setWorkContent}
-            axis="vertical"
-            multilineTextAlignment="leading"
-            frame={{ minHeight: 90, alignment: "topLeading" }}
-          />
-        </VStack>
+        <TextField
+          title="工作内容"
+          prompt="请输入今日工作内容"
+          value={workContent}
+          onChanged={setWorkContent}
+          axis="vertical"
+          lineLimit={{ min: 4, max: 10 }}
+        />
       </Section>
 
       <Section header={<Text>明日计划</Text>}>
-        <VStack alignment="leading" frame={{ minHeight: 90, alignment: "topLeading" }}>
-          <TextField
-            title="请输入明日工作计划"
-            value={planContent}
-            onChanged={setPlanContent}
-            axis="vertical"
-            multilineTextAlignment="leading"
-            frame={{ minHeight: 90, alignment: "topLeading" }}
-          />
-        </VStack>
+        <TextField
+          title="明日计划"
+          prompt="请输入明日工作计划"
+          value={planContent}
+          onChanged={setPlanContent}
+          axis="vertical"
+          lineLimit={{ min: 4, max: 10 }}
+        />
       </Section>
 
       <Section header={<Text>备注（可选）</Text>}>
@@ -627,7 +623,6 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   return (
     <List
       tint="systemBlue"
-      listSectionSpacing={10}
       navigationTitle="工作日报"
       refreshable={async () => {
         await loadPage(1, true, scope)

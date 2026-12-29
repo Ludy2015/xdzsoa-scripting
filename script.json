@@ -1,13 +1,12 @@
 {
   "entry": "index.tsx",
   "name": "考勤打卡",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "账号密码登录与可调参数考勤打卡脚本（参考 xdzsoa）",
   "icon": "clock.badge.checkmark",
   "iconImage": "",
   "color": "#488AE2",
   "runInApp": true,
-  "intentInputTypes": [],
   "contributors": [],
   "permissions": null,
   "remoteResource": {

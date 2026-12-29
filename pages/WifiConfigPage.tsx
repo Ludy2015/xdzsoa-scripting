@@ -76,9 +76,9 @@ function WifiEditModal({
         toolbar={
           dismiss
             ? {
-                topBarLeading: [
-                  <Button key="cancel" title="取消" action={dismiss} />,
-                ],
+                cancellationAction: (
+                  <Button key="cancel" title="取消" action={dismiss} />
+                ),
               }
             : undefined
         }
