@@ -83,6 +83,8 @@ const STORAGE_KEYS = {
   tenantId: "xdzsoa_tenant_id",
   userInfo: "xdzsoa_user_info",
   account: "xdzsoa_account",
+  password: "xdzsoa_password",
+  rememberPwd: "xdzsoa_remember_pwd",
   deviceCode: "xdzsoa_device_code",
   punchDraft: "xdzsoa_punch_draft",
   wifiProfiles: "xdzsoa_wifi_profiles",
@@ -215,6 +217,23 @@ export function getTenantId(): string {
 
 export function getSavedAccount(): string {
   return kvStorage.get(STORAGE_KEYS.account) || ""
+}
+
+export function getRememberPassword(): boolean {
+  const val = kvStorage.get(STORAGE_KEYS.rememberPwd)
+  return val !== "false"
+}
+
+export function setRememberPassword(remember: boolean): void {
+  kvStorage.set(STORAGE_KEYS.rememberPwd, remember ? "true" : "false")
+  if (!remember) {
+    kvStorage.set(STORAGE_KEYS.password, "")
+  }
+}
+
+export function getSavedPassword(): string {
+  if (!getRememberPassword()) return ""
+  return kvStorage.get(STORAGE_KEYS.password) || ""
 }
 
 export function getWifiProfiles(): WifiProfile[] {
@@ -472,6 +491,11 @@ export async function loginWithPassword(
   const tenantId = userInfo.relTenantIds != null ? String(userInfo.relTenantIds) : ""
 
   kvStorage.set(STORAGE_KEYS.account, account)
+  if (getRememberPassword()) {
+    kvStorage.set(STORAGE_KEYS.password, password)
+  } else {
+    kvStorage.set(STORAGE_KEYS.password, "")
+  }
   kvStorage.set(STORAGE_KEYS.token, token)
   kvStorage.set(STORAGE_KEYS.tenantId, tenantId)
   kvStorage.set(STORAGE_KEYS.userInfo, JSON.stringify(userInfo))

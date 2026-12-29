@@ -7,12 +7,16 @@ import {
   Spacer,
   Text,
   TextField,
+  Toggle,
   useState,
 } from "scripting"
 import {
   getBaseUrl,
+  getRememberPassword,
   getSavedAccount,
+  getSavedPassword,
   loginWithPassword,
+  setRememberPassword,
 } from "../services/api"
 import { showAlert } from "../utils/feedback"
 
@@ -23,8 +27,14 @@ interface LoginPageProps {
 export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const [baseUrl, setBaseUrl] = useState<string>(getBaseUrl())
   const [account, setAccount] = useState<string>(getSavedAccount())
-  const [password, setPassword] = useState<string>("")
+  const [password, setPassword] = useState<string>(getSavedPassword())
+  const [rememberPwd, setRememberPwd] = useState<boolean>(getRememberPassword())
   const [loading, setLoading] = useState<boolean>(false)
+
+  const handleToggleRemember = (val: boolean) => {
+    setRememberPwd(val)
+    setRememberPassword(val)
+  }
 
   const handleLogin = async () => {
     const trimmedBaseUrl = baseUrl.trim()
@@ -69,6 +79,11 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
             prompt="请输入密码"
             value={password}
             onChanged={setPassword}
+          />
+          <Toggle
+            title="记住密码"
+            value={rememberPwd}
+            onChanged={handleToggleRemember}
           />
         </Section>
 
