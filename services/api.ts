@@ -431,13 +431,17 @@ async function requestJson<T>(
   }
 
   const code = parsed.code ?? -1
-  if (code === 401) {
+  const errMsg = String(parsed.message || parsed.msg || "")
+  if (
+    code === 401 ||
+    /token.*(失效|过期)|请重新登录|未登录/i.test(errMsg)
+  ) {
     clearAuth()
-    throw new AuthExpiredError(parsed.message || "登录已过期，请重新登录")
+    throw new AuthExpiredError(errMsg || "登录已过期，请重新登录")
   }
 
   if (code !== 200 && code !== 0) {
-    throw new Error(parsed.message || parsed.msg || `请求失败（code: ${code}）`)
+    throw new Error(errMsg || `请求失败（code: ${code}）`)
   }
 
   const payload = (parsed.result !== undefined ? parsed.result : parsed.data) as T

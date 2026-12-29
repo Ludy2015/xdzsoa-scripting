@@ -135,6 +135,16 @@ export function stripHtml(raw: unknown): string {
 }
 
 /**
+ * 生成列表摘要纯文本：合并换行与多余空白，避免卡片内参差不齐
+ */
+export function toSummaryText(raw: unknown): string {
+  return stripHtml(raw)
+    .replace(/[\r\n\t\u3000]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+}
+
+/**
  * 发送即时本地系统通知
  */
 export async function sendLocalNotification(title: string, body: string): Promise<void> {

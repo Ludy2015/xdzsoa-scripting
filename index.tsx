@@ -7,10 +7,10 @@ function App() {
   const [loggedIn, setLoggedIn] = useState<boolean>(Boolean(getToken()))
 
   if (!loggedIn) {
-    return <LoginPage onLoginSuccess={() => setLoggedIn(true)} />
+    return <LoginPage key="login" onLoginSuccess={() => setLoggedIn(true)} />
   }
 
-  return <HomePage onLogout={() => setLoggedIn(false)} />
+  return <HomePage key="home" onLogout={() => setLoggedIn(false)} />
 }
 
 async function run() {

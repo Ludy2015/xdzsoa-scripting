@@ -27,7 +27,7 @@ import {
   getUserInfo,
   resolveCurrentUserDept,
 } from "../services/api"
-import { sendLocalNotification, showAlert, stripHtml } from "../utils/feedback"
+import { sendLocalNotification, showAlert, stripHtml, toSummaryText } from "../utils/feedback"
 
 interface DailyReportPageProps {
   onAuthExpired: () => void
@@ -698,7 +698,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
           reports.map((item, idx) => {
             const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
             const authorText = String(item.reportUserName || "")
-            const contentText = stripHtml(
+            const contentText = toSummaryText(
               item.workContent || item.todayWork || item.content || ""
             )
             return (
@@ -733,6 +733,8 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                   <Text
                     font="subheadline"
                     lineLimit={3}
+                    multilineTextAlignment="leading"
+                    frame={{ maxWidth: "infinity", alignment: "leading" }}
                     foregroundStyle="label"
                   >
                     {contentText || "无正文内容"}
