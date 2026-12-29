@@ -7,6 +7,7 @@ import {
   Navigation,
   NavigationLink,
   Picker,
+  ScrollView,
   Section,
   Spacer,
   Text,
@@ -220,19 +221,28 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="选择项目" navigationBarTitleDisplayMode="inline">
-      <Section>
-        <HStack spacing={8} padding={{ vertical: 2 }}>
+    <ScrollView
+      tint="systemBlue"
+      background="systemGroupedBackground"
+      navigationTitle="选择项目"
+      navigationBarTitleDisplayMode="inline"
+    >
+      <VStack spacing={10} padding={{ horizontal: 16, vertical: 10 }}>
+        <HStack
+          spacing={8}
+          padding={{ horizontal: 12, vertical: 10 }}
+          background="secondarySystemGroupedBackground"
+          clipShape={{ type: "rect", cornerRadius: 12 }}
+        >
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
           <TextField
-            title="搜索项目名称"
+            title="搜索"
+            prompt="搜索项目名称"
             value={keyword}
             onChanged={setKeyword}
           />
           {keyword ? (
-            <Button
-              action={() => setKeyword("")}
-            >
+            <Button action={() => setKeyword("")}>
               <Image systemName="xmark.circle.fill" foregroundStyle="secondary" />
             </Button>
           ) : null}
@@ -241,23 +251,30 @@ function ProjectSelectPage({
             action={() => loadProjects(1, keyword)}
           />
         </HStack>
-      </Section>
 
-      {projects.length === 0 ? (
-        <Section>
-          <HStack padding={{ vertical: 20 }}>
+        {projects.length === 0 ? (
+          <HStack
+            padding={{ horizontal: 16, vertical: 24 }}
+            background="secondarySystemGroupedBackground"
+            clipShape={{ type: "rect", cornerRadius: 12 }}
+          >
             <Spacer />
             <Text font="body" foregroundStyle="secondary">
               {loading ? "正在加载项目..." : "未找到匹配的项目"}
             </Text>
             <Spacer />
           </HStack>
-        </Section>
-      ) : (
-        projects.map((p) => (
-          <Section key={p.id}>
-            <Button action={() => handleChoose(p)}>
-              <VStack alignment="leading" spacing={12} padding={{ vertical: 4 }}>
+        ) : (
+          projects.map((p) => (
+            <Button key={p.id} action={() => handleChoose(p)}>
+              <VStack
+                alignment="leading"
+                spacing={10}
+                padding={{ horizontal: 14, vertical: 12 }}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
+                background="secondarySystemGroupedBackground"
+                clipShape={{ type: "rect", cornerRadius: 12 }}
+              >
                 <Text font="headline" foregroundStyle="label">
                   {p.name}
                 </Text>
@@ -272,13 +289,15 @@ function ProjectSelectPage({
                 </HStack>
               </VStack>
             </Button>
-          </Section>
-        ))
-      )}
+          ))
+        )}
 
-      {projects.length > 0 && hasMore ? (
-        <Section>
-          <HStack>
+        {projects.length > 0 && hasMore ? (
+          <HStack
+            padding={{ horizontal: 14, vertical: 12 }}
+            background="secondarySystemGroupedBackground"
+            clipShape={{ type: "rect", cornerRadius: 12 }}
+          >
             <Spacer />
             <Button
               title={loadingMore ? "加载中..." : "加载更多"}
@@ -286,9 +305,9 @@ function ProjectSelectPage({
             />
             <Spacer />
           </HStack>
-        </Section>
-      ) : null}
-    </List>
+        ) : null}
+      </VStack>
+    </ScrollView>
   )
 }
 
@@ -621,8 +640,9 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
   }
 
   return (
-    <List
+    <ScrollView
       tint="systemBlue"
+      background="systemGroupedBackground"
       navigationTitle="工作日报"
       navigationBarTitleDisplayMode="inline"
       refreshable={async () => {
@@ -644,7 +664,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         ],
       }}
     >
-      <Section>
+      <VStack spacing={10} padding={{ horizontal: 16, vertical: 10 }}>
         <Picker
           title="日报范围"
           value={scope}
@@ -654,11 +674,13 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
           <Text tag="mine">我的日报</Text>
           <Text tag="all">全部日报</Text>
         </Picker>
-      </Section>
 
-      {reports.length === 0 ? (
-        <Section>
-          <HStack padding={{ vertical: 24 }}>
+        {reports.length === 0 ? (
+          <HStack
+            padding={{ horizontal: 16, vertical: 24 }}
+            background="secondarySystemGroupedBackground"
+            clipShape={{ type: "rect", cornerRadius: 12 }}
+          >
             <Spacer />
             <VStack alignment="center" spacing={8}>
               <Image
@@ -672,18 +694,26 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
             </VStack>
             <Spacer />
           </HStack>
-        </Section>
-      ) : (
-        reports.map((item, idx) => {
-          const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
-          const authorText = String(item.reportUserName || "")
-          const contentText = stripHtml(
-            item.workContent || item.todayWork || item.content || ""
-          )
-          return (
-            <Section key={String(item.id || idx)}>
-              <NavigationLink destination={<DailyReportDetailPage item={item} />}>
-                <VStack alignment="leading" spacing={8} padding={{ vertical: 4 }}>
+        ) : (
+          reports.map((item, idx) => {
+            const dateText = String(item.reportDate || item.createTime || `日报 #${idx + 1}`)
+            const authorText = String(item.reportUserName || "")
+            const contentText = stripHtml(
+              item.workContent || item.todayWork || item.content || ""
+            )
+            return (
+              <NavigationLink
+                key={String(item.id || idx)}
+                destination={<DailyReportDetailPage item={item} />}
+              >
+                <VStack
+                  alignment="leading"
+                  spacing={8}
+                  padding={{ horizontal: 14, vertical: 12 }}
+                  frame={{ maxWidth: "infinity", alignment: "leading" }}
+                  background="secondarySystemGroupedBackground"
+                  clipShape={{ type: "rect", cornerRadius: 12 }}
+                >
                   <HStack spacing={6}>
                     <Image
                       systemName="calendar"
@@ -709,31 +739,29 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
                   </Text>
                 </VStack>
               </NavigationLink>
-            </Section>
-          )
-        })
-      )}
+            )
+          })
+        )}
 
-      {reports.length > 0 ? (
-        <Section>
-          {hasMore ? (
-            <HStack>
-              <Spacer />
+        {reports.length > 0 ? (
+          <HStack
+            padding={{ horizontal: 14, vertical: 12 }}
+            background="secondarySystemGroupedBackground"
+            clipShape={{ type: "rect", cornerRadius: 12 }}
+          >
+            <Spacer />
+            {hasMore ? (
               <Button
                 title={loadingMore ? "加载中..." : "加载更多"}
                 action={() => loadPage(pageNo + 1, false)}
               />
-              <Spacer />
-            </HStack>
-          ) : (
-            <HStack>
-              <Spacer />
+            ) : (
               <Text foregroundStyle="secondary">没有更多了</Text>
-              <Spacer />
-            </HStack>
-          )}
-        </Section>
-      ) : null}
-    </List>
+            )}
+            <Spacer />
+          </HStack>
+        ) : null}
+      </VStack>
+    </ScrollView>
   )
 }
