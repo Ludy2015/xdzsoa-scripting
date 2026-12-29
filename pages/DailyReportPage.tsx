@@ -89,7 +89,7 @@ function DailyReportDetailPage({ item }: { item: WorkReportItem }) {
   const remarkText = stripHtml(item.remark || "")
 
   return (
-    <List tint="systemBlue" navigationTitle="日报详情">
+    <List tint="systemBlue" navigationTitle="日报详情" navigationBarTitleDisplayMode="inline">
       <Section header={<Text>基本信息</Text>}>
         <HStack>
           <Text>日报日期</Text>
@@ -220,7 +220,7 @@ function ProjectSelectPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="选择项目">
+    <List tint="systemBlue" navigationTitle="选择项目" navigationBarTitleDisplayMode="inline">
       <Section>
         <HStack spacing={8} padding={{ vertical: 2 }}>
           <Image systemName="magnifyingglass" foregroundStyle="secondary" />
@@ -411,7 +411,7 @@ function DailyReportAddPage({
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="新增工作日报">
+    <List tint="systemBlue" navigationTitle="新增工作日报" navigationBarTitleDisplayMode="inline">
       <Section header={<Text>基础信息</Text>}>
         <HStack>
           <Text>上报人</Text>
@@ -624,6 +624,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
     <List
       tint="systemBlue"
       navigationTitle="工作日报"
+      navigationBarTitleDisplayMode="inline"
       refreshable={async () => {
         await loadPage(1, true, scope)
       }}

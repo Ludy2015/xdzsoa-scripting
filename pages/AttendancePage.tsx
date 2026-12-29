@@ -195,7 +195,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="考勤打卡">
+    <List tint="systemBlue" navigationTitle="考勤打卡" navigationBarTitleDisplayMode="inline">
       <Section header={<Text>当前账号与今日状态</Text>}>
         <HStack>
           <Text>当前用户</Text>

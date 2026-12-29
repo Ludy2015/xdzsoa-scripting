@@ -73,6 +73,7 @@ function WifiEditModal({
       <List
         tint="systemBlue"
         navigationTitle={isEdit ? "编辑 WiFi 配置" : "新增 WiFi 配置"}
+        navigationBarTitleDisplayMode="inline"
         toolbar={
           dismiss
             ? {
@@ -186,7 +187,7 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="WiFi 配置管理">
+    <List tint="systemBlue" navigationTitle="WiFi 配置管理" navigationBarTitleDisplayMode="inline">
       <Section header={<Text>已保存配置</Text>}>
         {profiles.length === 0 ? (
           <HStack padding={{ vertical: 20 }}>

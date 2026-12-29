@@ -34,7 +34,7 @@ export function HomePage({ onLogout }: HomePageProps) {
 
   return (
     <NavigationStack tint="systemBlue">
-      <List tint="systemBlue" navigationTitle="考勤助手">
+      <List tint="systemBlue" navigationTitle="考勤助手" navigationBarTitleDisplayMode="inline">
         <Section header={<Text>当前账号</Text>}>
           <VStack alignment="leading" spacing={4}>
             <HStack>
