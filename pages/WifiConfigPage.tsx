@@ -78,7 +78,9 @@ function WifiEditModal({
           dismiss
             ? {
                 cancellationAction: (
-                  <Button key="cancel" title="取消" action={dismiss} />
+                  <Button key="cancel" action={dismiss}>
+                    <Image systemName="chevron.left" />
+                  </Button>
                 ),
               }
             : undefined

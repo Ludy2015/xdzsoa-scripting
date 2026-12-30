@@ -14,7 +14,11 @@ function App() {
 }
 
 async function run() {
-  await Navigation.present(<App />)
+  await Navigation.present({
+    element: <App />,
+    modalPresentationStyle: "fullScreen",
+    swipeBackBehavior: "dismiss",
+  })
   Script.exit()
 }
 

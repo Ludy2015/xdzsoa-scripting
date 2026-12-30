@@ -3,6 +3,7 @@ import {
   HStack,
   Image,
   List,
+  Navigation,
   NavigationLink,
   NavigationStack,
   Section,
@@ -20,6 +21,7 @@ interface HomePageProps {
 }
 
 export function HomePage({ onLogout }: HomePageProps) {
+  const dismiss = Navigation.useDismiss()
   const userInfo = getUserInfo()
   const displayName =
     (userInfo?.realname as string) || (userInfo?.username as string) || "已登录用户"
@@ -34,7 +36,18 @@ export function HomePage({ onLogout }: HomePageProps) {
 
   return (
     <NavigationStack tint="systemBlue">
-      <List tint="systemBlue" navigationTitle="考勤助手" navigationBarTitleDisplayMode="inline">
+      <List
+        tint="systemBlue"
+        navigationTitle="考勤助手"
+        navigationBarTitleDisplayMode="inline"
+        toolbar={{
+          cancellationAction: (
+            <Button action={() => dismiss()}>
+              <Image systemName="xmark" />
+            </Button>
+          ),
+        }}
+      >
         <Section header={<Text>当前账号</Text>}>
           <VStack alignment="leading" spacing={4}>
             <HStack>

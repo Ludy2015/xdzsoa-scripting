@@ -1,7 +1,9 @@
 import {
   Button,
   HStack,
+  Image,
   List,
+  Navigation,
   NavigationStack,
   Section,
   Spacer,
@@ -25,6 +27,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onLoginSuccess }: LoginPageProps) {
+  const dismiss = Navigation.useDismiss()
   const [baseUrl, setBaseUrl] = useState<string>(getBaseUrl())
   const [account, setAccount] = useState<string>(getSavedAccount())
   const [password, setPassword] = useState<string>(getSavedPassword())
@@ -66,7 +69,18 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
   return (
     <NavigationStack tint="systemBlue">
-      <List tint="systemBlue" navigationTitle="账号登录" navigationBarTitleDisplayMode="inline">
+      <List
+        tint="systemBlue"
+        navigationTitle="账号登录"
+        navigationBarTitleDisplayMode="inline"
+        toolbar={{
+          cancellationAction: (
+            <Button action={() => dismiss()}>
+              <Image systemName="xmark" />
+            </Button>
+          ),
+        }}
+      >
         <Section header={<Text>账号信息</Text>}>
           <TextField
             title="账号"
