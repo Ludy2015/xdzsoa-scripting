@@ -227,7 +227,7 @@ function ProjectSelectPage({
       navigationTitle="选择项目"
       navigationBarTitleDisplayMode="inline"
     >
-      <VStack spacing={10} padding={{ horizontal: 16, vertical: 10 }}>
+      <VStack spacing={20} padding={{ horizontal: 16, vertical: 14 }}>
         <HStack
           spacing={8}
           padding={{ horizontal: 12, vertical: 10 }}
@@ -664,7 +664,7 @@ export function DailyReportPage({ onAuthExpired }: DailyReportPageProps) {
         ],
       }}
     >
-      <VStack spacing={10} padding={{ horizontal: 16, vertical: 10 }}>
+      <VStack spacing={20} padding={{ horizontal: 16, vertical: 14 }}>
         <Picker
           title="日报范围"
           value={scope}

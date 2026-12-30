@@ -189,7 +189,18 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
   }
 
   return (
-    <List tint="systemBlue" navigationTitle="WiFi 配置管理" navigationBarTitleDisplayMode="inline">
+    <List
+      tint="systemBlue"
+      navigationTitle="WiFi 配置管理"
+      navigationBarTitleDisplayMode="inline"
+      toolbar={{
+        topBarTrailing: [
+          <Button key="add-wifi" action={() => openEditModal()}>
+            <Image systemName="plus" />
+          </Button>,
+        ],
+      }}
+    >
       <Section header={<Text>已保存配置</Text>}>
         {profiles.length === 0 ? (
           <HStack padding={{ vertical: 20 }}>
@@ -260,14 +271,6 @@ export function WifiConfigPage({ onChanged, onAuthExpired }: WifiConfigPageProps
       </Section>
 
       <Section>
-        <HStack>
-          <Spacer />
-          <Button
-            title="新增 WiFi 配置"
-            action={() => openEditModal()}
-          />
-          <Spacer />
-        </HStack>
         <HStack>
           <Spacer />
           <Button

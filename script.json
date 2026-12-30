@@ -1,7 +1,7 @@
 {
   "entry": "index.tsx",
   "name": "考勤打卡",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "账号密码登录与可调参数考勤打卡脚本（参考 xdzsoa）",
   "icon": "clock.badge.checkmark",
   "iconImage": "",

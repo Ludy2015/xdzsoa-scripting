@@ -265,7 +265,7 @@ export function AttendancePage({ onLogout }: AttendancePageProps) {
             >
               {wifiProfiles.map((p) => (
                 <Text key={p.id} tag={p.id}>
-                  {p.name} ({p.wifiSsid || p.wifiBssid})
+                  {p.name}
                 </Text>
               ))}
             </Picker>
